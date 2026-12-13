@@ -18,6 +18,7 @@ jobs:
             requirements-dev.txt
       - run: python -m pip install -r requirements-dev.txt
       - run: python -m pytest -q
+      - run: node --test tests/js/lineup.test.cjs
 
   publish-staging:
     name: Publish tested staging revision

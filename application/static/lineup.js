@@ -4,6 +4,26 @@
     if (!form) return;
     const groups = [...form.querySelectorAll("[data-required]")];
     const target = Number(form.dataset.benchTarget);
+    const formation = document.getElementById("formation");
+    const tactic = document.getElementById("tactic");
+    const autoSelect = document.getElementById("auto-select-lineup");
+    const apply = document.getElementById("apply-lineup-settings");
+    const tacticNote = document.getElementById("tactic-note");
+    function syncSettings() {
+        const required = JSON.parse(formation.selectedOptions[0].dataset.requirements);
+        for (const group of groups) {
+            group.dataset.required = String(required[group.dataset.position]);
+        }
+        // Keep the user's existing selections, but submit the NEW settings.
+        form.querySelector('input[name="formation"]').value = formation.value;
+        form.querySelector('input[name="tactic"]').value = tactic.value;
+        tacticNote.textContent = tactic.selectedOptions[0].dataset.note;
+        const url = new URL(autoSelect.href);
+        url.searchParams.set("formation", formation.value);
+        url.searchParams.set("tactic", tactic.value);
+        autoSelect.href = url.href;
+        update();
+    }
     const count = name => form.querySelectorAll('input[name="' + name + '"]:checked').length;
     function update() {
         let valid = true;
@@ -34,5 +54,9 @@
         }
         update();
     });
-    update();
+    formation.addEventListener("change", syncSettings);
+    tactic.addEventListener("change", syncSettings);
+    syncSettings();
+    // Without JavaScript the original GET form still works.
+    apply.hidden = true;
 })();
