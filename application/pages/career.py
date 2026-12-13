@@ -1,6 +1,7 @@
 """Independent club management and catalog transfer market."""
 from flask import Blueprint, render_template, redirect, url_for, request, flash, abort
 from flask_login import login_required, current_user
+from sqlalchemy import case, func, or_
 from application import db
 from application.models import Teams, ClubTransaction, Players
 from application.misc.career import (activate, lock_manager, career_for, career_players,
@@ -50,16 +51,35 @@ def market():
         return redirect(url_for("career.overview"))
     query=request.args.get("q","").strip()[:80]
     pos=request.args.get("position","")
+    sort = request.args.get("sort", "player")
+    direction = request.args.get("direction", "asc")
+    name = func.lower(func.trim(func.coalesce(Players.first_name, "") + " " + func.coalesce(Players.last_name, "")))
+    rating = func.coalesce(case(
+        (Players.position.in_(("GK", "DEF")), Players.defence),
+        (Players.position == "MID", Players.middle),
+        (Players.position == "ATT", Players.attack),
+        else_=Players.overall,
+    ), 0)
+    columns = {
+        "player": name,
+        "club": func.lower(Teams.name),
+        "position": Players.position,
+        "price": 100_000 + 1000 * rating * rating,
+    }
+    if sort not in columns:
+        sort = "player"
+    if direction not in {"asc", "desc"}:
+        direction = "asc"
+    order = columns[sort].desc() if direction == "desc" else columns[sort].asc()
     players=catalog_players().filter(~Players.id.in_(club.player_ids))
     if query:
-        from sqlalchemy import or_
         players=players.filter(or_(Players.first_name.ilike("%"+query+"%"),Players.last_name.ilike("%"+query+"%")))
     if pos in {"GK","DEF","MID","ATT"}:
         players=players.filter(Players.position==pos)
-    results=players.limit(200).all()
+    results=players.order_by(None).order_by(order, Players.id.asc()).limit(200).all()
     teams={t.id:t.name for t in Teams.query.all()}
     return render_template("transfers.html",team=team,club=club,players=results,teams=teams,
-                           fee=fee,q=query,position=pos,max_squad=MAX_SQUAD)
+                           fee=fee,q=query,position=pos,max_squad=MAX_SQUAD,sort=sort,direction=direction)
 
 
 @career.post("/transfers/<action>")
@@ -80,4 +100,9 @@ def transfer(action):
     except ValueError as exc:
         db.session.rollback()
         flash(str(exc),"error")
-    return redirect(url_for("career.market" if action=="buy" else "career.overview"))
+    if action == "buy":
+        return redirect(url_for("career.market", q=request.form.get("q", "")[:80],
+                                position=request.form.get("position", ""),
+                                sort=request.form.get("sort", "player"),
+                                direction=request.form.get("direction", "asc")))
+    return redirect(url_for("career.overview"))

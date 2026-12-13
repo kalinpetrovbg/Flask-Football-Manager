@@ -99,9 +99,9 @@ def test_redesigned_pages(client):
     assert b"pythonmanager-logo.webp" in home.data
     assert b"Manchester United" in home.data
     assert b"Available clubs" in home.data
-    assert home.data.count(b"v1.0.4") == 1
+    assert home.data.count(b"v1.0.5") == 1
     assert b'id="release-marker"' not in home.data
-    assert b'<span>v1.0.4</span>' in home.data
+    assert b'<span>v1.0.5</span>' in home.data
     assert b"app.css" in home.data
     assert client.get("/static/app.css").status_code == 200
     for path in ("/login.html", "/signup.html"):
@@ -424,3 +424,45 @@ def test_my_club_finances_are_private_and_follow_transfers(client, app):
     page = client.get("/profile.html")
     assert b"Sold Mohamed Salah" in page.data
     assert f'€{30_000_000-price+price*60//100:,}'.encode() in page.data
+
+
+def test_transfer_sorting_preserves_filters(client, app):
+    from application.misc.career import fee
+    from urllib.parse import parse_qs, urlparse
+    login(client, "sorting-manager")
+    with app.app_context():
+        team_id = Teams.query.filter_by(name="Arsenal").one().id
+        names = {t.id:t.name for t in Teams.query.all()}
+        records = {p.id: {"price":fee(p), "player":f"{p.first_name or ''} {p.last_name or ''}".strip().lower(),
+                          "club":names[p.team_id].lower(), "position":p.position}
+                   for p in Players.query.all() if p.team_id != team_id}
+    post(client, "/existing.html", {"team_id":str(team_id)})
+    def ids(response):
+        assert response.status_code == 200
+        return [int(i) for i in re.findall(rb'data-market-player="(\d+)"', response.data)]
+    for key in ("player", "club", "position", "price"):
+        for direction in ("asc","desc"):
+            page = client.get("/transfers", query_string={"sort":key,"direction":direction})
+            result = ids(page)
+            assert result
+            values = [records[i][key] for i in result]
+            # SQLite lower() is ASCII-only; compare its actual case-folding semantics.
+            if key == "player":
+                with app.app_context():
+                    values = [db.session.execute(db.select(db.func.lower(db.func.trim(db.func.coalesce(Players.first_name,"") + " " + db.func.coalesce(Players.last_name,"")))).where(Players.id==i)).scalar_one() for i in result]
+            assert values == sorted(values, reverse=direction=="desc")
+            assert f'aria-sort="{"ascending" if direction=="asc" else "descending"}"'.encode() in page.data
+    page = client.get("/transfers?q=&position=GK&sort=price&direction=desc")
+    result = ids(page)
+    assert result and all(records[i]["position"]=="GK" for i in result)
+    assert [records[i]["price"] for i in result] == sorted((records[i]["price"] for i in result), reverse=True)
+    assert b'name="sort" value="price"' in page.data
+    assert b'name="direction" value="desc"' in page.data
+    filtered = ids(client.get("/transfers?q=Neuer&position=GK&sort=price&direction=desc"))
+    assert filtered and set(filtered)<=set(result)
+    assert ids(client.get("/transfers?sort=bad&direction=bad")) == ids(client.get("/transfers"))
+    response = post(client, "/transfers/buy", {"team_id":str(team_id),"player_id":str(result[0]),
+        "q":"","position":"GK","sort":"price","direction":"desc"}, token_path="/transfers")
+    assert response.status_code == 302
+    args = parse_qs(urlparse(response.location).query)
+    assert args["position"]==["GK"] and args["sort"]==["price"] and args["direction"]==["desc"]
