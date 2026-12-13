@@ -1,0 +1,17 @@
+[Unit]
+Description=PythonManager private staging application
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/pythonmanager/.deploy/current
+Environment=AUTO_INIT_DB=0
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/opt/pythonmanager/.deploy/current/.venv/bin/gunicorn --bind 127.0.0.1:8001 --workers 1 --threads 1 --access-logfile - --error-logfile - wsgi:app
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target

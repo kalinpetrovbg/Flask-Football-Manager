@@ -4,17 +4,13 @@ from flask import Blueprint, render_template, redirect, url_for, request, flash
 from flask_login import current_user
 from sqlalchemy import func
 
-from application import db, login_manager
+from application import db
 from application.misc.names import spanish_l_names, spanish_f_names
 from application.misc.oponents import teams_data
 from application.models import Teams, Players, Users
 
 main = Blueprint("main", __name__)
 
-@login_manager.user_loader
-def load_user(user_id):
-    """Get user function."""
-    return Users.get(user_id)
 
 @main.route("/", methods=['GET'])
 def index():
@@ -57,7 +53,7 @@ def existing_teams():
         user.team_id = user_team
         db.session.commit()
 
-        return redirect(url_for("profile"))
+        return redirect(url_for("auth.profile"))
 
     else:
         user_team = Teams.query.filter_by(id=user.team_id).first()
@@ -85,7 +81,7 @@ def build_team():
             user.team_id = team.id
             db.session.commit()
 
-            return redirect(url_for("add_players", team_id=team_id))
+            return redirect(url_for("main.add_players", team_id=team_id))
 
     return render_template("build-team.html", user_team=user_team)
 

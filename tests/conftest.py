@@ -10,8 +10,11 @@ from application.weather.weather import weathers
 @pytest.fixture()
 def app():
     """Main flask app fixture."""
-    app = create_app()
-    app.config.update({"TESTING": True})
+    app = create_app({
+        "TESTING": True,
+        "SQLALCHEMY_DATABASE_URI": "sqlite:///:memory:",
+        "SECRET_KEY": "test-only-secret",
+    })
 
     with app.app_context():
         yield app

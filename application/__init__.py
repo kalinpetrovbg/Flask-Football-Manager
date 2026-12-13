@@ -1,44 +1,61 @@
-"""Create application and build database."""
+"""Create and configure the application."""
+from pathlib import Path
 
+import click
 from flask import Flask
 from flask_login import LoginManager
 from flask_sqlalchemy import SQLAlchemy
-from sqlalchemy import inspect
 
 db = SQLAlchemy()
 login_manager = LoginManager()
+login_manager.login_view = "auth.login"
 
 
-def create_app():
-    """Initialize the core application."""
+def create_app(test_config=None):
+    """Initialize an independent Flask application."""
     app = Flask(__name__, instance_relative_config=False)
-    app.config.from_object('config.Config')
+    app.config.from_object("config.Config")
+    if test_config is not None:
+        app.config.update(test_config)
 
+    Path(app.instance_path).mkdir(parents=True, exist_ok=True)
     db.init_app(app)
     login_manager.init_app(app)
 
-    with app.app_context():
-        from application.pages.main import main
-        from application.pages.create_team import create_team
-        from application.pages.multiplayer import multiplayer
-        from application.pages.play_cup import play_cup
-        from application.pages.quick_game import quick_game
-        from application.misc.sample_db import create_sample
-        from application.misc.update import update_teams
+    from application.pages.auth import auth
+    from application.pages.main import main
+    from application.pages.create_team import create_team
+    from application.pages.multiplayer import multiplayer
+    from application.pages.play_cup import play_cup
+    from application.pages.quick_game import quick_game
+    from application.misc.sample_db import create_sample
+    from application.misc.update import update_teams
 
-        app.register_blueprint(main)
-        app.register_blueprint(create_team)
-        app.register_blueprint(multiplayer)
-        app.register_blueprint(play_cup)
-        app.register_blueprint(quick_game)
+    for blueprint in (auth, main, create_team, multiplayer, play_cup, quick_game):
+        app.register_blueprint(blueprint)
 
-        database = inspect(db.engine)
-
-        if not database.has_table("fm_teams"):
-
-            db.create_all()
-
+    def initialize_database():
+        db.create_all()
+        from application.models import Teams
+        if not db.session.query(Teams.id).first():
             create_sample()
             update_teams()
 
-        return app
+    @app.cli.command("init-db")
+    def init_db_command():
+        """Initialize a fresh database and seed sample teams."""
+        initialize_database()
+        click.echo("Database initialized.")
+
+    @app.get("/healthz")
+    def healthz():
+        """Lightweight database connectivity check."""
+        from sqlalchemy import text
+        db.session.execute(text("SELECT 1"))
+        return {"status": "ok"}
+
+    if app.config["AUTO_INIT_DB"]:
+        with app.app_context():
+            initialize_database()
+
+    return app

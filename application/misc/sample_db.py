@@ -47,13 +47,13 @@ def create_sample():
         Players(first_name="Alexandre", last_name="Lacazette", team_id=2, position="ATT", overall=38, attack=82, middle=20, defence=11),
         ]
 
-    players = manchester + arsenal
+    db.session.add_all(teams)
+    db.session.flush()
 
-    for team in teams:
-        db.session.add(team)
+    for player in manchester:
+        player.team_id = teams[0].id
+    for player in arsenal:
+        player.team_id = teams[1].id
 
-    for player in players:
-        db.session.add(player)
-
+    db.session.add_all(manchester + arsenal)
     db.session.commit()
-
