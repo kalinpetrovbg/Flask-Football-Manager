@@ -5,7 +5,7 @@ from flask_login import login_required,current_user
 from application import db
 from application.models import CompetitionSeason, Teams, QuickMatch
 from application.misc.career import career_for, lock_manager
-from application.misc.competitions import new_season, next_opponent, standings, complete_round
+from application.misc.competitions import new_season, next_opponent, standings, complete_round, CUP_KINDS
 from application.misc.match_engine import MATCH_MINUTES
 
 play_cup=Blueprint("play_cup",__name__)
@@ -31,7 +31,7 @@ def cup():
 def start():
     lock_manager(current_user.id)
     kind=request.form.get("kind")
-    if kind not in {"league","cup"}:
+    if kind not in {"league",*CUP_KINDS}:
         abort(400)
     team_id=current_user.team_id
     if not career_for(current_user.id,team_id):

@@ -58,7 +58,7 @@ def signup():
 
     if request.method == "POST":
         username = request.form.get("username", "").strip()
-        password = request.form.get("password")
+        password = request.form.get("password", "")
 
         if not 3 <= len(username) <= 64 or not 8 <= len(password) <= 256:
             flash("Use a username of 3–64 characters and a password of 8–256 characters.")

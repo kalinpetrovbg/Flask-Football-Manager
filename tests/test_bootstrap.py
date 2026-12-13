@@ -99,7 +99,7 @@ def test_redesigned_pages(client):
     assert b"pythonmanager-logo.webp" in home.data
     assert b"Manchester United" in home.data
     assert b"Available clubs" in home.data
-    assert b"v0.9.0" in home.data
+    assert b"v1.0.0" in home.data
     assert b"app.css" in home.data
     assert client.get("/static/app.css").status_code == 200
     for path in ("/login.html", "/signup.html"):
@@ -326,3 +326,50 @@ def test_shared_multiplayer_match(client,app,monkeypatch):
         match=QuickMatch.query.one()
         assert match.away["tactic"]=="high_press"
         assert match.away["formation"]=="4-3-3"
+
+
+def test_mini_cup_full_round_flow(client,app,monkeypatch):
+    from importlib import import_module
+    from application.models import CompetitionSeason,QuickMatch,ManagedClub
+    from application.misc.match_engine import simulate
+    import random
+    clock=[6000.]
+    fake=type("Clock",(),{"time":staticmethod(lambda:clock[0])})
+    quick=import_module("application.pages.quick_game")
+    monkeypatch.setattr(quick,"time",fake)
+    monkeypatch.setattr(import_module("application.pages.play_cup"),"time",fake)
+    # Choose reproducible real engine outcomes, not fabricated match frames.
+    def controlled(*args,**kwargs):
+        assert kwargs["knockout"]
+        for seed in range(300):
+            frames=simulate(*args,**kwargs,rng=random.Random(seed))
+            if len(frames)==120 and frames[-1].get("penalties",[0,0])[0]>frames[-1].get("penalties",[0,0])[1]:
+                return frames
+        raise AssertionError("No winning shootout found")
+    monkeypatch.setattr(quick,"simulate",controlled)
+    uid=login(client,"mini-cup-manager")
+    with app.app_context():
+        team=Teams.query.filter_by(name="Barcelona").one().id
+    post(client,"/existing.html",{"team_id":str(team)})
+    assert b"Mini Cup" in client.get("/competitions").data
+    path=post(client,"/competitions/start",{"kind":"mini_cup"},token_path="/competitions").location
+    sid=int(path.rsplit("/",1)[1])
+    for round_number in range(2):
+        post(client,path+"/prepare",{},token_path=path)
+        assert b"Opponent scouting" in client.get("/lineup.html").data
+        match_path=post(client,"/matches/start",{"formation":"4-4-2","competition_id":str(sid)},token_path="/lineup.html").location
+        clock[0]+=90
+        assert not client.get(match_path+"/state").json["finished"]
+        assert post(client,path+"/complete",{},token_path=path).location==match_path
+        clock[0]+=30
+        assert client.get(match_path+"/state").json["finished"]
+        post(client,path+"/complete",{},token_path=path)
+        with app.app_context():
+            season=db.session.get(CompetitionSeason,sid)
+            assert season.data["round"]==round_number+1
+    with app.app_context():
+        season=db.session.get(CompetitionSeason,sid)
+        assert season.finished and season.data["champion"]==team
+        assert len(season.data["results"])==3
+        assert db.session.get(ManagedClub,(uid,team)).balance==30_000_000
+    assert b"Champion:" in client.get(path).data

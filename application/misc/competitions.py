@@ -21,13 +21,18 @@ def league_rounds(ids):
     return rounds
 
 
+CUP_KINDS = {"cup", "mini_cup"}
+
+
 def new_season(user_id,team_id,kind):
     clubs=[t.id for t in Teams.query.order_by(Teams.name).all() if is_catalog(t)]
     if team_id not in clubs or len(clubs)<10:
         raise ValueError("A complete catalog club is required.")
-    if kind=="cup":
-        ids=[team_id]+[i for i in clubs if i!=team_id][:7]
-        random.Random(f"cup:{user_id}:{team_id}").shuffle(ids)
+    if kind in CUP_KINDS:
+        size=4 if kind=="mini_cup" else 8
+        rng=random.SystemRandom()
+        ids=[team_id]+rng.sample([i for i in clubs if i!=team_id],size-1)
+        rng.shuffle(ids)
         rounds=[[[ids[i],ids[i+1]] for i in range(0,len(ids),2)]]
     elif kind=="league":
         ids=clubs
@@ -51,15 +56,16 @@ def next_opponent(season):
     return next((i for i in pair if i!=season.team_id),None) if pair else None
 
 
-def ai_score(first,second,seed):
+def ai_score(first,second,seed,knockout=False):
     teams=[db.session.get(Teams,i) for i in (first,second)]
     rosters=[Players.query.filter_by(team_id=t.id).all() for t in teams]
     skills=skills_for_players(rosters[0]+rosters[1])
     clubs=[Club.from_team(t,p,skills) for t,p in zip(teams,rosters)]
-    return simulate(*clubs,rng=random.Random(seed))[-1]["score"]
+    final=simulate(*clubs,rng=random.Random(seed),knockout=knockout)[-1]
+    return {"score":final["score"],"penalties":final.get("penalties")}
 
 
-def complete_round(season, score, score_fn=ai_score, penalties=None):
+def complete_round(season, score, score_fn=None, penalties=None):
     """Record the user's completed fixture and all other fixtures in its round."""
     data=deepcopy(season.data)
     if season.finished or not current_pair(season):
@@ -69,16 +75,24 @@ def complete_round(season, score, score_fn=ai_score, penalties=None):
         pairs=data["rounds"][round_number]
         winners=[]
         for first,second in pairs:
+            result_penalties=None
             if season.team_id in (first,second):
                 result=list(score if first==season.team_id else reversed(score))
+                if penalties:
+                    result_penalties=list(penalties if first==season.team_id else reversed(penalties))
             else:
-                result=score_fn(first,second,f"{season.id}:{round_number}:{first}:{second}")
+                seed=f"{season.id}:{round_number}:{first}:{second}"
+                if score_fn is None:
+                    outcome=ai_score(first,second,seed,knockout=season.kind in CUP_KINDS)
+                    result=outcome["score"]
+                    result_penalties=outcome["penalties"]
+                else:
+                    result=score_fn(first,second,seed)
             record={"round":round_number,"clubs":[first,second],"score":result}
-            if season.kind=="cup":
+            if season.kind in CUP_KINDS:
                 if result[0]==result[1]:
-                    # No extra simulated minutes: a deterministic shootout tiebreak.
-                    if season.team_id in (first,second) and penalties:
-                        result_penalties=list(penalties if first==season.team_id else reversed(penalties))
+                    # Existing pre-extra-time snapshots may not have a shootout score.
+                    if result_penalties:
                         winner=first if result_penalties[0]>result_penalties[1] else second
                         record["penalty_score"]=result_penalties
                     else:

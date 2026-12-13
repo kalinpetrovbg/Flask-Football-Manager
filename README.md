@@ -2,11 +2,19 @@
 
 <img src="application/static/images/pythonmanager-logo.webp" alt="PythonManager logo" width="240">
 
-A football management game where you build your team, play quick matches, compete in tournaments and challenge friends in multiplayer mode. Built with Python and Flask.
+A match-first football management game built with Python, Flask and SQLAlchemy.
 
-## Features
-You can select a team and play matches in a single or multiplayer mode.
-There are a couple of different game options - to play a quick game, participate in a tournament or play agains a friend.
+## v1.0.0 — initial playable release
+
+- Ten classic demonstration clubs, 180 reference players, 20 illustrative game attributes per player.
+- Private club careers, 18–20 player squads, manual starting XI and reserve selection, four formations and seven tactical styles.
+- Text-only match centre: one simulated minute per real second. Regular matches last 90 seconds; knockout draws extend to 120 seconds and resolve with a text penalty shootout if needed.
+- Match statistics, scorers, player ratings, fatigue, form, injuries, red cards and automatic substitutions.
+- Mini Cup (4 clubs), Champions Cup (8 clubs), Manager League (10 clubs).
+- Direct multiplayer challenges between registered managers, shared server-authoritative match timeline.
+- Fixed-price transfer market with a virtual starting budget. No player contracts, wages, sponsors, or operating-finance management.
+
+Rosters and ratings are fictional game estimates based on classic-era squads, not current licensed data. Multiplayer tournaments, live manual tactical interventions, cross-manager transfer auctions and persistent injuries are not included. Production deployment and browser acceptance should be verified separately.
 
 ## Local development
 
@@ -17,25 +25,13 @@ python -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements-dev.txt
 python wsgi.py
+python -m pytest
 ```
 
-Open http://127.0.0.1:5000. The default local SQLite database is initialized automatically.
-To override it, set `SQLALCHEMY_DATABASE_URI` in a local `.env` file.
-Set a stable, private `SECRET_KEY` to preserve sessions across restarts.
+Open http://127.0.0.1:5000. The default local SQLite database is initialized automatically. Set a stable private SECRET_KEY and use the provided .env.example to configure PostgreSQL.
 
-Run the tests with `python -m pytest`. Tests use independent in-memory SQLite databases.
+## Deployment
 
-### Private server smoke test
+The staging deployment uses Gunicorn behind Nginx with TLS and a private PostgreSQL database. The automated GitHub workflow gates deployment on tests. Keep the application and database ports private. For existing databases, additive bootstrap migrations create new tables without dropping historical data. The current bootstrap is designed for a single application worker; use a formal migration system before scaling to multiple workers.
 
-Configure `.env` using `.env.example`. For PostgreSQL use the `postgresql+psycopg://` URI and URL-encode the password. Set a stable random secret and `AUTO_INIT_DB=0`.
-
-```bash
-python -m flask --app wsgi init-db
-gunicorn --bind 127.0.0.1:8001 --workers 1 --threads 1 wsgi:app
-```
-
-Check `curl http://127.0.0.1:8001/healthz` from the server. Keep the port private.
-
-**Development only:** CSRF, authorization, database migrations and public production deployment are pending.
-
-![FM preview](application/static/images/fm-preview.JPG)
+Run a production smoke test after deployment: log in, select or activate a club, save a lineup, watch a full match, play a Mini Cup, and verify multiplayer with two accounts. Do not treat passing SQLite tests as a substitute for production PostgreSQL verification.

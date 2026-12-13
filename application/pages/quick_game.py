@@ -9,7 +9,7 @@ from application.misc.match_engine import Club, FORMATIONS, TACTICS, TACTIC_LABE
 from application.models import Teams, Users, QuickMatch, Players, LineupPreference, CompetitionSeason
 from application.misc.player_attributes import skills_for_players
 from application.misc.career import home_roster, career_for
-from application.misc.competitions import next_opponent
+from application.misc.competitions import next_opponent, CUP_KINDS
 from application.misc.multiplayer import matches_for
 from application.misc.lineups import requirements, auto_selection, validate_selection, POSITION_LABELS, position_rating
 
@@ -121,7 +121,15 @@ def lineup():
         ready = True
     except ValueError:
         ready = False
-    return render_template("lineup.html", user_team=home, opp_team=away, formations=FORMATIONS, tactics=TACTICS,
+    # Preview team strengths from actual selected players; no future match state.
+    selected=[p for p in players if p.id in starter_ids]
+    opp_players=roster(away)
+    opp_ids,_=auto_selection(opp_players,"4-4-2")
+    opp_xi=[p for p in opp_players if p.id in opp_ids]
+    def strengths(group):
+        return [round(sum(getattr(p,k) or 0 for p in group)/len(group)) for k in ("attack","middle","defence")] if group else [0,0,0]
+    scouting=list(zip(("Attack","Midfield","Defence"),strengths(selected),strengths(opp_xi))) if ready and len(opp_xi)==11 else []
+    return render_template("lineup.html", user_team=home, opp_team=away, formations=FORMATIONS, tactics=TACTICS, scouting=scouting,
                            formation=formation, tactic=tactic, tactic_labels=TACTIC_LABELS, tactic_notes=TACTIC_NOTES, groups=groups, required=requirements(formation),
                            starter_ids=starter_ids, bench_ids=bench_ids, ready=ready,
                            bench_target=min(7, max(0, sum(len(g[2]) for g in groups)-11)), position_rating=position_rating, competition=competition)
@@ -224,7 +232,7 @@ def start_match():
     home_form = {i: max(.90,min(1.10,1+(sum(v)/len(v)-6)*.035)) for i,v in form_samples.items()}
     frames = simulate(h, a, formation, tactic, home_lineup=home_xi, away_lineup=away_xi, away_formation=away_formation,
                       home_bench=tuple(home_by_id[p.id] for p in bench),
-                      away_bench=tuple(away_by_id[p.id] for p in away_bench), home_form=home_form, knockout=bool(competition and competition.kind=='cup'))
+                      away_bench=tuple(away_by_id[p.id] for p in away_bench), home_form=home_form, knockout=bool(competition and competition.kind in CUP_KINDS))
     save_preference(home, formation, tactic, starters, bench)
 
     def snapshot(team, club, xi, reserves, shape):

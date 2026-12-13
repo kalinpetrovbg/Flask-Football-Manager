@@ -28,3 +28,5 @@
 .pm-career-money{font-size:clamp(24px,4vw,36px);font-weight:800;color:var(--green);font-variant-numeric:tabular-nums}.pm-positive{color:var(--green)}.pm-negative{color:#a4342c}.pm-squad-scroll form{margin:0}.pm-squad-scroll button:disabled{opacity:.5;cursor:not-allowed}
 
 .pm-own-row{background:#edf6ef}.pm-fixture{display:grid;grid-template-columns:1fr minmax(50px,auto) 1fr;gap:12px;padding:10px;border-bottom:1px solid var(--line);align-items:center}.pm-fixture>span:last-child{text-align:right}.pm-fixture>strong{text-align:center;font-variant-numeric:tabular-nums}
+
+.pm-tournament-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.pm-tournament-grid form{margin:0}@media(max-width:720px){.pm-tournament-grid{grid-template-columns:1fr}}
