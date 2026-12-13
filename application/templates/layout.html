@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#193e70">
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='app.css', v='104') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='app.css', v='105') }}">
 <title>{% block title %}Python Manager{% endblock %}</title>
 {% endblock %}
 </head>
@@ -23,5 +23,5 @@
 <a href="{{ href }}" {% if request.path == href or (href == '/squad.html' and (request.path.startswith('/team/') or request.path.startswith('/player/'))) or (href == '/select-team.html' and request.path in ['/existing.html','/build-team.html']) or (href == '/quick-game.html' and request.path in ['/choose-opponent.html','/play.html']) %}aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
 </nav></div></header>
 <main id="main-content" class="pm-main"><article class="pm-article"><div class="content">{% block content %}{% endblock %}</div></article></main>
-<footer class="pm-footer">{% block footer %}<span>© 2026 PythonManager · Kalin Petrov</span><a href="/settings.html">Settings</a><span>v1.0.4</span>{% endblock %}</footer>
+<footer class="pm-footer">{% block footer %}<span>© 2026 PythonManager · Kalin Petrov</span><a href="/settings.html">Settings</a><span>v1.0.5</span>{% endblock %}</footer>
 </body></html>
