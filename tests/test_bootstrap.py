@@ -99,7 +99,7 @@ def test_redesigned_pages(client):
     assert b"pythonmanager-logo.webp" in home.data
     assert b"Manchester United" in home.data
     assert b"Available clubs" in home.data
-    assert b"v0.4.2" in home.data
+    assert b"v0.4.3" in home.data
     assert b"app.css" in home.data
     assert client.get("/static/app.css").status_code == 200
     for path in ("/login.html", "/signup.html"):
@@ -158,3 +158,58 @@ def test_squad_navigation(client, app):
     assert b"First team" in page.data
     assert b"Busquets" in page.data
     assert b"Add players" not in page.data
+
+
+def test_manual_lineup_persistence_validation_and_match(client, app, monkeypatch):
+    from importlib import import_module
+    from application.models import LineupPreference, QuickMatch
+    from application.misc.lineups import auto_selection
+    quick = import_module("application.pages.quick_game")
+    clock = [2000.0]
+    monkeypatch.setattr(quick, "time", type("Clock", (), {"time": staticmethod(lambda: clock[0])}))
+    uid = login(client, "manual-manager")
+    with app.app_context():
+        home = Teams.query.filter_by(name="Barcelona").one().id
+        away = Teams.query.filter_by(name="Arsenal").one().id
+        players = Players.query.filter_by(team_id=home).all()
+        starters, bench = auto_selection(players, "4-3-3")
+        # Choose the reserve goalkeeper as starter instead.
+        gk = next(p.id for p in players if p.position == "GK" and p.id in starters)
+        reserve_gk = next(p.id for p in players if p.position == "GK" and p.id in bench)
+        starters[starters.index(gk)] = reserve_gk
+        bench[bench.index(reserve_gk)] = gk
+        foreign = Players.query.filter_by(team_id=away).first().id
+    assert post(client, "/existing.html", {"team_id": str(home)}).status_code == 302
+    assert b"Starting XI" in client.get("/lineup.html").data
+    payload = {"selection_mode": "manual", "team_id": str(home), "formation": "4-3-3", "tactic": "defensive", "starter": [str(i) for i in starters], "reserve": [str(i) for i in bench]}
+    for bad in ({**payload, "starter": [str(foreign)]+payload["starter"][1:]},
+                {**payload, "starter": [payload["starter"][1]]+payload["starter"][1:]},
+                {**payload, "reserve": payload["reserve"][:-1]},
+                {**payload, "formation": "4-5-1"}):
+        response = post(client, "/lineup/save", bad, token_path="/lineup.html", follow_redirects=True)
+        assert response.status_code == 200
+        with app.app_context():
+            assert db.session.get(LineupPreference, (uid, home)) is None
+    response = post(client, "/lineup/save", payload, token_path="/lineup.html", follow_redirects=True)
+    assert b"Lineup saved." in response.data
+    with app.app_context():
+        saved = db.session.get(LineupPreference, (uid, home))
+        assert set(saved.starter_ids) == set(starters)
+        assert set(saved.bench_ids) == set(bench)
+    assert post(client, "/choose-opponent.html", {"team_id": str(away)}).status_code == 302
+    response = post(client, "/matches/start", payload, token_path="/lineup.html")
+    path = response.location
+    assert client.get(path).status_code == 200
+    assert b"Starting lineups" in client.get(path).data
+    clock[0] += 90
+    state = client.get(path + "/state").json
+    assert {p["id"] for p in state["ratings"][0]} == set(starters)
+    assert all(g["player_id"] in starters for g in state["events"] if g["kind"] == "goal" and g.get("side") == 0)
+    with app.app_context():
+        match = QuickMatch.query.filter_by(user_id=uid).one()
+        assert {p["id"] for p in match.home["bench"]} == set(bench)
+    other = app.test_client()
+    other_uid = login(other, "different-lineup-manager")
+    assert post(other, "/existing.html", {"team_id": str(home)}).status_code == 302
+    with app.app_context():
+        assert db.session.get(LineupPreference, (other_uid, home)) is None

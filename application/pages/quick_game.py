@@ -6,8 +6,9 @@ from flask_login import current_user, login_required
 
 from application import db
 from application.misc.match_engine import Club, FORMATIONS, TACTICS, MATCH_MINUTES, simulate, public_state
-from application.models import Teams, Users, QuickMatch, Players
+from application.models import Teams, Users, QuickMatch, Players, LineupPreference
 from application.misc.player_attributes import skills_for_players
+from application.misc.lineups import requirements, auto_selection, validate_selection, POSITION_LABELS, position_rating
 
 quick_game = Blueprint("quick_game", __name__)
 
@@ -49,10 +50,95 @@ def choose_opponent():
     return render_template("choose-opponent.html", user_team=home, clubs=[t for t in clubs if not home or t.id != home.id])
 
 
+def roster(team):
+    return Players.query.filter_by(team_id=team.id).order_by(Players.id).all() if team else []
+
+
+def preference(team):
+    return db.session.get(LineupPreference, (current_user.id, team.id)) if team else None
+
+
+def save_preference(team, formation, tactic, starters, bench):
+    saved = preference(team)
+    if saved is None:
+        saved = LineupPreference(user_id=current_user.id, team_id=team.id)
+        db.session.add(saved)
+    saved.formation = formation
+    saved.tactic = tactic
+    saved.starter_ids = [p.id for p in starters]
+    saved.bench_ids = [p.id for p in bench]
+
+
+def resolve_selection(team, players, formation):
+    if request.form.get("selection_mode") == "manual":
+        if request.form.get("team_id", type=int) != team.id:
+            raise ValueError("Your selected club changed. Open the lineup again.")
+        try:
+            starters = [int(x) for x in request.form.getlist("starter")]
+            bench = [int(x) for x in request.form.getlist("reserve")]
+        except ValueError:
+            raise ValueError("Invalid player selection.") from None
+    else:
+        saved = preference(team)
+        if saved and saved.formation == formation:
+            try:
+                return validate_selection(players, formation, saved.starter_ids, saved.bench_ids)
+            except ValueError:
+                pass
+        starters, bench = auto_selection(players, formation)
+    return validate_selection(players, formation, starters, bench)
+
+
 @quick_game.route("/lineup.html")
 @login_required
 def lineup():
-    return render_template("lineup.html", user_team=selected_team(), opp_team=opponent(), formations=FORMATIONS, tactics=TACTICS)
+    home = selected_team()
+    away = opponent()
+    players = roster(home)
+    saved = preference(home)
+    formation = request.args.get("formation", saved.formation if saved else "4-4-2")
+    tactic = request.args.get("tactic", saved.tactic if saved else "balanced")
+    if formation not in FORMATIONS or tactic not in TACTICS:
+        abort(400)
+    starter_ids, bench_ids = auto_selection(players, formation)
+    if saved and saved.formation == formation and not request.args.get("auto"):
+        try:
+            validate_selection(players, formation, saved.starter_ids, saved.bench_ids)
+            starter_ids, bench_ids = saved.starter_ids, saved.bench_ids
+        except ValueError:
+            flash("Your squad changed. Review the new automatic selection.", "error")
+    groups = [(pos, label, sorted((p for p in players if p.position == pos), key=lambda p: (-position_rating(p), p.id))) for pos,label in POSITION_LABELS.items()]
+    try:
+        validate_selection(players, formation, starter_ids, bench_ids)
+        ready = True
+    except ValueError:
+        ready = False
+    return render_template("lineup.html", user_team=home, opp_team=away, formations=FORMATIONS, tactics=TACTICS,
+                           formation=formation, tactic=tactic, groups=groups, required=requirements(formation),
+                           starter_ids=starter_ids, bench_ids=bench_ids, ready=ready,
+                           bench_target=min(7, max(0, sum(len(g[2]) for g in groups)-11)), position_rating=position_rating)
+
+
+@quick_game.post("/lineup/save")
+@login_required
+def save_lineup():
+    home = selected_team()
+    if not home:
+        abort(400)
+    db.session.execute(db.select(Users).where(Users.id == current_user.id).with_for_update()).scalar_one()
+    formation = request.form.get("formation", "4-4-2")
+    tactic = request.form.get("tactic", "balanced")
+    if formation not in FORMATIONS or tactic not in TACTICS:
+        abort(400)
+    try:
+        starters, bench = resolve_selection(home, roster(home), formation)
+    except ValueError as exc:
+        flash(str(exc), "error")
+        return redirect(url_for("quick_game.lineup", formation=formation, tactic=tactic))
+    save_preference(home, formation, tactic, starters, bench)
+    db.session.commit()
+    flash("Lineup saved.", "success")
+    return redirect(url_for("quick_game.lineup"))
 
 
 def latest_match():
@@ -88,13 +174,43 @@ def start_match():
     if not home or not away or home.id == away.id:
         flash("Choose two different teams before kick-off.", "error")
         return redirect(url_for("quick_game.lineup"))
-    home_players = Players.query.filter_by(team_id=home.id).all()
-    away_players = Players.query.filter_by(team_id=away.id).all()
+    home_players, away_players = roster(home), roster(away)
+    try:
+        starters, bench = resolve_selection(home, home_players, formation)
+    except ValueError as exc:
+        flash(str(exc), "error")
+        return redirect(url_for("quick_game.lineup", formation=formation, tactic=tactic))
+    for away_formation in FORMATIONS:
+        away_ids, away_bench_ids = auto_selection(away_players, away_formation)
+        try:
+            away_starters, away_bench = validate_selection(away_players, away_formation, away_ids, away_bench_ids)
+            break
+        except ValueError:
+            continue
+    else:
+        flash("The opponent does not have enough players to field a valid starting XI.", "error")
+        return redirect(url_for("quick_game.lineup", formation=formation, tactic=tactic))
     skills = skills_for_players(home_players + away_players)
     h = Club.from_team(home, home_players, skills)
     a = Club.from_team(away, away_players, skills)
-    frames = simulate(h, a, formation, tactic)
-    match = QuickMatch(user_id=current_user.id, started_at=time.time(), home={"name": h.name, "logo": home.logo, "estimated": h.estimated}, away={"name": a.name, "logo": away.logo, "estimated": a.estimated}, formation=formation, tactic=tactic, frames=frames)
+    home_by_id = {p.id: p for p in h.players}
+    away_by_id = {p.id: p for p in a.players}
+    home_xi = tuple(home_by_id[p.id] for p in starters)
+    away_xi = tuple(away_by_id[p.id] for p in away_starters)
+    frames = simulate(h, a, formation, tactic, home_lineup=home_xi, away_lineup=away_xi, away_formation=away_formation)
+    save_preference(home, formation, tactic, starters, bench)
+
+    def snapshot(team, club, xi, reserves, shape):
+        def entry(p):
+            return {"id": p.id, "name": p.name, "position": p.position}
+        return {"name": club.name, "logo": team.logo, "estimated": club.estimated,
+                "formation": shape, "starters": [entry(p) for p in xi],
+                "bench": [entry(p) for p in reserves]}
+
+    match = QuickMatch(user_id=current_user.id, started_at=time.time(),
+                       home=snapshot(home, h, home_xi, [home_by_id[p.id] for p in bench], formation),
+                       away=snapshot(away, a, away_xi, [away_by_id[p.id] for p in away_bench], away_formation),
+                       formation=formation, tactic=tactic, frames=frames)
     db.session.add(match)
     db.session.commit()
     return redirect(url_for("quick_game.match_page", match_id=match.id))
