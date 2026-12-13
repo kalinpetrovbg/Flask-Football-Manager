@@ -99,7 +99,7 @@ def test_redesigned_pages(client):
     assert b"pythonmanager-logo.webp" in home.data
     assert b"Manchester United" in home.data
     assert b"Available clubs" in home.data
-    assert b"v0.4.5" in home.data
+    assert b"v0.7.0" in home.data
     assert b"app.css" in home.data
     assert client.get("/static/app.css").status_code == 200
     for path in ("/login.html", "/signup.html"):
@@ -155,7 +155,7 @@ def test_squad_navigation(client, app):
     assert post(client, "/existing.html", {"team_id": str(team_id)}).status_code == 302
     page = client.get("/squad.html", follow_redirects=True)
     assert page.status_code == 200
-    assert b"First team" in page.data
+    assert b"Your private squad" in page.data
     assert b"Busquets" in page.data
     assert b"Add players" not in page.data
 
@@ -213,3 +213,36 @@ def test_manual_lineup_persistence_validation_and_match(client, app, monkeypatch
     assert post(other, "/existing.html", {"team_id": str(home)}).status_code == 302
     with app.app_context():
         assert db.session.get(LineupPreference, (other_uid, home)) is None
+
+
+def test_private_career_transfer_and_ledger(client,app):
+    from application.models import ManagedClub,ClubTransaction
+    from application.misc.career import START_BUDGET, fee
+    u1=login(client,"career-manager")
+    with app.app_context():
+        team=Teams.query.filter_by(name="Barcelona").one().id
+        candidate=Players.query.filter_by(last_name="Salah").one()
+        pid,price=candidate.id,fee(candidate)
+    assert post(client,"/existing.html",{"team_id":str(team)}).status_code==302
+    assert b"30,000,000" in client.get("/career").data
+    other=app.test_client()
+    u2=login(other,"other-career")
+    assert post(other,"/existing.html",{"team_id":str(team)}).status_code==302
+    payload={"team_id":str(team),"player_id":str(pid)}
+    assert post(client,"/transfers/buy",payload,token_path="/transfers").status_code==302
+    assert post(client,"/transfers/buy",payload,token_path="/transfers").status_code==302
+    with app.app_context():
+        c1=db.session.get(ManagedClub,(u1,team))
+        c2=db.session.get(ManagedClub,(u2,team))
+        assert len(c1.player_ids)==19 and pid in c1.player_ids
+        assert len(c2.player_ids)==18 and pid not in c2.player_ids
+        assert c1.balance==START_BUDGET-price
+        assert c2.balance==START_BUDGET
+        assert Players.query.filter_by(team_id=team).count()==18
+        assert ClubTransaction.query.filter_by(user_id=u1).count()==2
+    assert b"Salah" in client.get("/squad.html",follow_redirects=True).data
+    assert b"Salah" not in other.get("/squad.html",follow_redirects=True).data
+    assert post(client,"/transfers/sell",payload,token_path="/career").status_code==302
+    with app.app_context():
+        c1=db.session.get(ManagedClub,(u1,team))
+        assert len(c1.player_ids)==18 and c1.balance==START_BUDGET-price+price*60//100

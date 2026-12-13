@@ -79,6 +79,27 @@ class LineupPreference(db.Model):
     bench_ids = db.Column(db.JSON, nullable=False)
 
 
+class ManagedClub(db.Model):
+    """A manager's independent catalog-based career and game budget."""
+    __tablename__ = "fm_managed_clubs"
+    user_id = db.Column(db.Integer, db.ForeignKey(Users.id, ondelete="CASCADE"), primary_key=True)
+    team_id = db.Column(db.Integer, db.ForeignKey(Teams.id), primary_key=True)
+    player_ids = db.Column(db.JSON, nullable=False)
+    balance = db.Column(db.BigInteger, nullable=False)
+
+
+class ClubTransaction(db.Model):
+    """Append-only ledger; unique settlement key prevents duplicate payouts."""
+    __tablename__ = "fm_club_transactions"
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey(Users.id, ondelete="CASCADE"), nullable=False, index=True)
+    team_id = db.Column(db.Integer, db.ForeignKey(Teams.id), nullable=False)
+    description = db.Column(db.String(200), nullable=False)
+    amount = db.Column(db.BigInteger, nullable=False)
+    created_at = db.Column(db.Float, nullable=False)
+    settlement_key = db.Column(db.String(100), unique=True, nullable=True)
+
+
 class QuickMatch(db.Model):
     """Immutable match snapshots; result visibility is controlled by server time."""
 

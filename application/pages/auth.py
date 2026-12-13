@@ -5,6 +5,7 @@ from sqlalchemy.exc import IntegrityError
 
 from application import db, login_manager
 from application.models import Teams, Users
+from application.misc.career import view_team
 
 auth = Blueprint("auth", __name__)
 
@@ -94,7 +95,7 @@ def profile():
     if not current_user.is_authenticated:
         return redirect(url_for("auth.nologin"))
 
-    user_team = Teams.query.filter_by(id=user.team_id).first()
+    user_team = view_team(user.id,Teams.query.filter_by(id=user.team_id).first())
 
     try:
         opp_team = Teams.query.filter_by(id=session["opp_id"]).first()
