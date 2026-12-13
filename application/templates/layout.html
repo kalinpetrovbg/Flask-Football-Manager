@@ -23,5 +23,5 @@
 <a href="{{ href }}" {% if request.path == href or (href == '/squad.html' and (request.path.startswith('/team/') or request.path.startswith('/player/'))) or (href == '/select-team.html' and request.path in ['/existing.html','/build-team.html']) or (href == '/quick-game.html' and request.path in ['/choose-opponent.html','/play.html']) %}aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
 </nav></div></header>
 <main id="main-content" class="pm-main"><article class="pm-article"><div class="content">{% block content %}{% endblock %}</div></article></main>
-<footer class="pm-footer">{% block footer %}<span>© 2026 PythonManager · Kalin Petrov</span><a href="/settings.html">Settings</a><span>v1.0.1</span>{% endblock %}</footer>
+<footer class="pm-footer">{% block footer %}<span>© 2026 PythonManager · Kalin Petrov</span><a href="/settings.html">Settings</a><span>v1.0.2</span>{% endblock %}</footer>
 </body></html>
