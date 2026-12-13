@@ -59,7 +59,7 @@ def ai_score(first,second,seed):
     return simulate(*clubs,rng=random.Random(seed))[-1]["score"]
 
 
-def complete_round(season, score, score_fn=ai_score):
+def complete_round(season, score, score_fn=ai_score, penalties=None):
     """Record the user's completed fixture and all other fixtures in its round."""
     data=deepcopy(season.data)
     if season.finished or not current_pair(season):
@@ -77,7 +77,12 @@ def complete_round(season, score, score_fn=ai_score):
             if season.kind=="cup":
                 if result[0]==result[1]:
                     # No extra simulated minutes: a deterministic shootout tiebreak.
-                    winner=random.Random(f"penalty:{season.id}:{round_number}:{first}:{second}").choice([first,second])
+                    if season.team_id in (first,second) and penalties:
+                        result_penalties=list(penalties if first==season.team_id else reversed(penalties))
+                        winner=first if result_penalties[0]>result_penalties[1] else second
+                        record["penalty_score"]=result_penalties
+                    else:
+                        winner=random.Random(f"penalty:{season.id}:{round_number}:{first}:{second}").choice([first,second])
                     record["penalties"]=True
                 else:
                     winner=first if result[0]>result[1] else second

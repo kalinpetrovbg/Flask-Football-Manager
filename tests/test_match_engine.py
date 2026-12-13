@@ -82,3 +82,21 @@ def test_fatigue_and_substitution_limits():
         elif event["kind"] == "goal":
             assert event["player_id"] in active
     assert sum(p["minutes"] for p in result["ratings"][0]) <= 990
+
+
+def test_knockout_extra_time_and_penalties_visibility():
+    home=Club("Home",45,45,45)
+    away=Club("Away",45,45,45)
+    matches=[simulate(home,away,rng=random.Random(i),knockout=True) for i in range(80)]
+    assert any(len(f)==90 for f in matches)
+    extra=next(f for f in matches if len(f)==120)
+    assert public_state(extra,89)["duration"]==90
+    assert not public_state(extra,90)["finished"]
+    assert public_state(extra,90)["duration"]==120
+    assert not public_state(extra,119)["finished"]
+    assert public_state(extra,120)["finished"]
+    shootout=next(f for f in matches if f[-1].get("penalties"))
+    assert public_state(shootout,119)["penalties"] is None
+    final=public_state(shootout,120)
+    assert final["penalties"][0]!=final["penalties"][1]
+    assert final["score"][0]==final["score"][1]

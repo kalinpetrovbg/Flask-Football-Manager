@@ -8,7 +8,7 @@ from application import db
 from application.misc.match_engine import Club, FORMATIONS, TACTICS, TACTIC_LABELS, TACTIC_NOTES, MATCH_MINUTES, simulate, public_state
 from application.models import Teams, Users, QuickMatch, Players, LineupPreference, CompetitionSeason
 from application.misc.player_attributes import skills_for_players
-from application.misc.career import home_roster, career_for, wages
+from application.misc.career import home_roster, career_for
 from application.misc.competitions import next_opponent
 from application.misc.lineups import requirements, auto_selection, validate_selection, POSITION_LABELS, position_rating
 
@@ -215,7 +215,7 @@ def start_match():
         QuickMatch.started_at <= time.time()-MATCH_MINUTES).order_by(QuickMatch.id.desc()).limit(10).all()
     form_samples = {}
     for previous in recent:
-        if previous.home.get("team_id") != home.id:
+        if time.time()-previous.started_at<len(previous.frames) or previous.home.get("team_id") != home.id:
             continue
         for rating in previous.frames[-1].get("ratings", [[],[]])[0]:
             if rating.get("id") is not None:
@@ -223,7 +223,7 @@ def start_match():
     home_form = {i: max(.90,min(1.10,1+(sum(v)/len(v)-6)*.035)) for i,v in form_samples.items()}
     frames = simulate(h, a, formation, tactic, home_lineup=home_xi, away_lineup=away_xi, away_formation=away_formation,
                       home_bench=tuple(home_by_id[p.id] for p in bench),
-                      away_bench=tuple(away_by_id[p.id] for p in away_bench), home_form=home_form)
+                      away_bench=tuple(away_by_id[p.id] for p in away_bench), home_form=home_form, knockout=bool(competition and competition.kind=='cup'))
     save_preference(home, formation, tactic, starters, bench)
 
     def snapshot(team, club, xi, reserves, shape):
@@ -238,7 +238,7 @@ def start_match():
                        away=snapshot(away, a, away_xi, [away_by_id[p.id] for p in away_bench], away_formation),
                        formation=formation, tactic=tactic, frames=frames)
     if competition:
-        match.home={**match.home,"competition_id":competition.id,"competition_kind":competition.kind,"wage_bill":sum(wages(p) for p in home_players)}
+        match.home={**match.home,"competition_id":competition.id,"competition_kind":competition.kind}
     db.session.add(match)
     db.session.flush()
     if competition:

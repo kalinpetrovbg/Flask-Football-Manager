@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 import random
 
 MATCH_MINUTES = 90
+EXTRA_TIME_MINUTES = 120
 FORMATIONS = {"4-4-2": (1.0, 1.0, 1.0), "4-3-3": (1.12, .96, .94), "4-5-1": (.88, 1.12, 1.04), "5-3-2": (.91, .94, 1.15)}
 TACTICS = {
     "balanced": (1., 1., 1.),
@@ -92,7 +93,7 @@ def actor(rng, lineup, skill, exclude=None, position=None):
     return rng.choices(pool, weights=[max(1, p.skill({'attack':'finishing','middle':'passing','defence':'tackling'}.get(skill, skill), getattr(p, skill))) for p in pool], k=1)[0]
 
 
-def simulate(home, away, formation="4-4-2", tactic="balanced", rng=None, *, home_lineup=None, away_lineup=None, away_formation="4-4-2", home_bench=(), away_bench=(), home_form=None):
+def simulate(home, away, formation="4-4-2", tactic="balanced", rng=None, *, home_lineup=None, away_lineup=None, away_formation="4-4-2", home_bench=(), away_bench=(), home_form=None, knockout=False):
     rng = rng or random.Random()
     fm, tm = FORMATIONS[formation], TACTICS[tactic]
     lineups = [list(select_eleven(home, formation) if home_lineup is None else home_lineup),
@@ -134,7 +135,7 @@ def simulate(home, away, formation="4-4-2", tactic="balanced", rng=None, *, home
     score = [0, 0]
     stats = {key: [0, 0] for key in STAT_NAMES}
     frames = []
-    for minute in range(1, MATCH_MINUTES + 1):
+    for minute in range(1, (EXTRA_TIME_MINUTES if knockout else MATCH_MINUTES) + 1):
         events = []
         for team_side in range(2):
             for player in list(lineups[team_side]):
@@ -238,13 +239,43 @@ def simulate(home, away, formation="4-4-2", tactic="balanced", rng=None, *, home
                 events.append({"kind": "foul", "text": f"{offender_name} commits a foul. The referee awards a free kick."})
         if minute == 45:
             events.append({"kind": "whistle", "text": f"Half-time. {score[0]}–{score[1]}."})
-        if minute == 90:
-            events.append({"kind": "whistle", "text": f"Full-time. {home.name} {score[0]}–{score[1]} {away.name}."})
+        extra = knockout and minute == 90 and score[0] == score[1]
+        if extra:
+            events.append({"kind":"whistle","text":"90 minutes played. Extra time begins!"})
+        if minute == 105:
+            events.append({"kind":"whistle","text":"Extra-time half-time."})
+        final = (minute == 90 and not extra) or minute == 120
+        if final:
+            events.append({"kind":"whistle","text":f"Full-time. {home.name} {score[0]}–{score[1]} {away.name}."})
         home_pct = round(stats["possession"][0] * 100 / minute)
         snapshot = {k: list(v) for k, v in stats.items()}
         snapshot["possession"] = [home_pct, 100-home_pct]
         fitness = [round(sum(energy[i][p.id] for p in lineups[i])/len(lineups[i])) if lineups[i] else 0 for i in range(2)]
         frames.append({"minute": minute, "score": list(score), "stats": snapshot, "events": events, "fitness": fitness})
+        if final:
+            break
+    if knockout and score[0] == score[1]:
+        penalties = [0,0]
+        for kick in range(15):
+            for side in range(2):
+                shooters = sorted(lineups[side],key=lambda p:p.skill("composure",65)+p.skill("finishing",p.attack),reverse=True)
+                shooter = shooters[kick % len(shooters)] if shooters else None
+                keeper = next((p for p in lineups[1-side] if p.position=="GK"),None)
+                finishing = shooter.skill("finishing",shooter.attack) if shooter else 50
+                composure = shooter.skill("composure",65) if shooter else 65
+                reflexes = keeper.skill("reflexes",keeper.defence) if keeper else 50
+                probability = max(.5,min(.9,.73+(finishing+composure-100)/400-(reflexes-50)/300))
+                scored = rng.random() < probability
+                penalties[side] += int(scored)
+                frames[-1]["events"].append({"kind":"penalty","side":side,"text":f"Penalty: {shooter.name if shooter else clubs[side].name} {'scores' if scored else 'misses'}. Shootout {penalties[0]}–{penalties[1]}."})
+            if kick>=4 and penalties[0]!=penalties[1]:
+                break
+        if penalties[0]==penalties[1]:
+            side=rng.randrange(2)
+            penalties[side]+=1
+            frames[-1]["events"].append({"kind":"penalty","side":side,"text":f"Decisive penalty for {clubs[side].name}."})
+        frames[-1]["penalties"]=penalties
+        frames[-1]["events"].append({"kind":"whistle","text":f"{clubs[0 if penalties[0]>penalties[1] else 1].name} win the penalty shootout {penalties[0]}–{penalties[1]}."})
     frames[-1]["ratings"] = [
         [{"id": p.id, "name": p.name, "position": p.position, "rating": round(max(1, min(10, ratings[side][p.id])), 1),
           "goals": goals[side][p.id], "assists": assists[side][p.id], "minutes": minutes[side][p.id], "fitness": round(energy[side][p.id])} for p in lineup]
@@ -254,12 +285,13 @@ def simulate(home, away, formation="4-4-2", tactic="balanced", rng=None, *, home
 
 
 def public_state(frames, elapsed):
-    minute = max(0, min(MATCH_MINUTES, int(elapsed)))
+    duration = len(frames)
+    minute = max(0, min(duration, int(elapsed)))
     frame = frames[minute-1] if minute else {"score": [0, 0], "stats": {key: [50, 50] if key == "possession" else [0, 0] for key in STAT_NAMES}}
     events = [{"minute": 0, "kind": "whistle", "text": "Kick-off! The match is underway."}]
     for item in frames[:minute]:
         events.extend({"minute": item["minute"], **event} for event in item["events"])
     scorers = [{"minute": event["minute"], "side": event["side"], "player": event.get("player") or "Unknown scorer"}
                for event in events if event["kind"] == "goal" and "side" in event]
-    return {"minute": minute, "finished": minute == MATCH_MINUTES, "score": frame["score"], "stats": {key: frame["stats"].get(key, [0,0]) for key in STAT_NAMES},
-            "events": events, "scorers": scorers, "ratings": frame.get("ratings", []) if minute == MATCH_MINUTES else [], "fitness": frame.get("fitness", [100,100])}
+    return {"minute": minute, "finished": minute == duration, "score": frame["score"], "stats": {key: frame["stats"].get(key, [0,0]) for key in STAT_NAMES},
+            "events": events, "scorers": scorers, "ratings": frame.get("ratings", []) if minute == duration else [], "fitness": frame.get("fitness", [100,100]), "duration": 120 if minute >= 90 and duration > 90 else 90, "penalties": frame.get("penalties") if minute == duration else None}
