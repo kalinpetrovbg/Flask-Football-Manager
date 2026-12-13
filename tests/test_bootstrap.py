@@ -99,9 +99,9 @@ def test_redesigned_pages(client):
     assert b"pythonmanager-logo.webp" in home.data
     assert b"Manchester United" in home.data
     assert b"Available clubs" in home.data
-    assert home.data.count(b"v1.0.3") == 1
+    assert home.data.count(b"v1.0.4") == 1
     assert b'id="release-marker"' not in home.data
-    assert b'<span>v1.0.3</span>' in home.data
+    assert b'<span>v1.0.4</span>' in home.data
     assert b"app.css" in home.data
     assert client.get("/static/app.css").status_code == 200
     for path in ("/login.html", "/signup.html"):
@@ -395,3 +395,32 @@ def test_lineup_formation_metadata(client,app,shape,counts):
         assert f'data-position="{pos}" data-required="{count}"' in html
     assert 'name="formation" value="'+shape+'"' in html
     assert "lineup.js?v=102" in html
+
+
+def test_my_club_finances_are_private_and_follow_transfers(client, app):
+    from application.misc.career import fee
+    from application.models import ManagedClub
+    uid = login(client, "finance-manager")
+    assert b'id="club-transfer-budget"' not in client.get("/profile.html").data
+    with app.app_context():
+        team = Teams.query.filter_by(name="Arsenal").one().id
+        player = Players.query.filter_by(last_name="Salah").one()
+        pid, price = player.id, fee(player)
+    post(client, "/existing.html", {"team_id": str(team)})
+    page = client.get("/profile.html")
+    assert b"Finances" in page.data and b"30,000,000" in page.data
+    payload = {"team_id": str(team), "player_id": str(pid)}
+    post(client, "/transfers/buy", payload, token_path="/transfers")
+    page = client.get("/profile.html")
+    assert f'€{30_000_000-price:,}'.encode() in page.data
+    assert b"Signed Mohamed Salah" in page.data
+    other = app.test_client()
+    login(other, "finance-other")
+    post(other, "/existing.html", {"team_id": str(team)})
+    page = other.get("/profile.html")
+    assert b"30,000,000" in page.data
+    assert b"Signed Mohamed Salah" not in page.data
+    post(client, "/transfers/sell", payload, token_path="/career")
+    page = client.get("/profile.html")
+    assert b"Sold Mohamed Salah" in page.data
+    assert f'€{30_000_000-price+price*60//100:,}'.encode() in page.data

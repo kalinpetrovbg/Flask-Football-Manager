@@ -4,8 +4,8 @@ from werkzeug.security import generate_password_hash, check_password_hash
 from sqlalchemy.exc import IntegrityError
 
 from application import db, login_manager
-from application.models import Teams, Users
-from application.misc.career import view_team
+from application.models import Teams, Users, ClubTransaction
+from application.misc.career import view_team, career_for, is_catalog
 
 auth = Blueprint("auth", __name__)
 
@@ -95,17 +95,16 @@ def profile():
     if not current_user.is_authenticated:
         return redirect(url_for("auth.nologin"))
 
-    user_team = view_team(user.id,Teams.query.filter_by(id=user.team_id).first())
-
-    try:
-        opp_team = Teams.query.filter_by(id=session["opp_id"]).first()
-    except KeyError:
-        return render_template(
-            "profile.html", user=user, user_team=user_team, opp_team=None
-        )
-
+    team = db.session.get(Teams, user.team_id) if user.team_id else None
+    user_team = view_team(user.id, team)
+    club = career_for(user.id, team.id) if team else None
+    transactions = ClubTransaction.query.filter_by(user_id=user.id, team_id=team.id).order_by(
+        ClubTransaction.id.desc()).limit(5).all() if club else []
+    opp_id = session.get("opp_id")
+    opp_team = db.session.get(Teams, opp_id) if opp_id else None
     return render_template(
-        "profile.html", user=user, user_team=user_team, opp_team=opp_team
+        "profile.html", user=user, user_team=user_team, opp_team=opp_team,
+        club=club, transactions=transactions, eligible=is_catalog(team)
     )
 
 
