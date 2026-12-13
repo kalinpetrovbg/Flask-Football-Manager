@@ -68,16 +68,17 @@ def actor(rng, lineup, skill, exclude=None, position=None):
     return rng.choices(pool, weights=[max(1, p.skill({'attack':'finishing','middle':'passing','defence':'tackling'}.get(skill, skill), getattr(p, skill))) for p in pool], k=1)[0]
 
 
-def simulate(home, away, formation="4-4-2", tactic="balanced", rng=None):
+def simulate(home, away, formation="4-4-2", tactic="balanced", rng=None, *, home_lineup=None, away_lineup=None, away_formation="4-4-2"):
     rng = rng or random.Random()
     fm, tm = FORMATIONS[formation], TACTICS[tactic]
-    lineups = (select_eleven(home, formation), select_eleven(away, '4-4-2'))
+    lineups = (select_eleven(home, formation) if home_lineup is None else tuple(home_lineup),
+               select_eleven(away, away_formation) if away_lineup is None else tuple(away_lineup))
     def lineup_strength(club, lineup):
         if not lineup:
             return (club.attack, club.middle, club.defence)
         return tuple(max(1, sum(getattr(p, k) for p in lineup)/len(lineup)) for k in ("attack", "middle", "defence"))
     h = [v*x*y for v,x,y in zip(lineup_strength(home,lineups[0]),fm,tm)]
-    a = lineup_strength(away,lineups[1])
+    a = [v*x for v,x in zip(lineup_strength(away,lineups[1]), FORMATIONS[away_formation])]
     clubs = (home, away)
     strength = (h, a)
     ratings = [{p.id: 6.0 for p in lineup} for lineup in lineups]
@@ -170,7 +171,7 @@ def simulate(home, away, formation="4-4-2", tactic="balanced", rng=None):
         snapshot["possession"] = [home_pct, 100-home_pct]
         frames.append({"minute": minute, "score": list(score), "stats": snapshot, "events": events})
     frames[-1]["ratings"] = [
-        [{"name": p.name, "position": p.position, "rating": round(max(1, min(10, ratings[side][p.id])), 1),
+        [{"id": p.id, "name": p.name, "position": p.position, "rating": round(max(1, min(10, ratings[side][p.id])), 1),
           "goals": goals[side][p.id], "assists": assists[side][p.id]} for p in lineup]
         for side, lineup in enumerate(lineups)
     ]

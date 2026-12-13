@@ -67,12 +67,13 @@ def create_app(test_config=None):
     # Additive bootstrap migration: existing teams are deliberately not assigned
     # to users based on the old, freely selectable team_id field.
     # The current deployment runs a single Gunicorn worker.
-    from application.models import TeamOwnership, QuickMatch, PlayerAttributes
+    from application.models import TeamOwnership, QuickMatch, PlayerAttributes, LineupPreference
     with app.app_context():
         schema = inspect(db.engine)
         if schema.has_table('fm_users') and schema.has_table('fm_teams'):
             TeamOwnership.__table__.create(bind=db.engine, checkfirst=True)
             QuickMatch.__table__.create(bind=db.engine, checkfirst=True)
+            LineupPreference.__table__.create(bind=db.engine, checkfirst=True)
             from application.misc.demo_rosters import fill_empty_demo_rosters
             fill_empty_demo_rosters()
             PlayerAttributes.__table__.create(bind=db.engine, checkfirst=True)

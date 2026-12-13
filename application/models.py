@@ -68,6 +68,17 @@ class PlayerAttributes(db.Model):
     skills = db.Column(db.JSON, nullable=False)
 
 
+class LineupPreference(db.Model):
+    """Private saved selection per manager and club."""
+    __tablename__ = "fm_lineup_preferences"
+    user_id = db.Column(db.Integer, db.ForeignKey(Users.id, ondelete="CASCADE"), primary_key=True)
+    team_id = db.Column(db.Integer, db.ForeignKey(Teams.id, ondelete="CASCADE"), primary_key=True)
+    formation = db.Column(db.String(8), nullable=False)
+    tactic = db.Column(db.String(16), nullable=False)
+    starter_ids = db.Column(db.JSON, nullable=False)
+    bench_ids = db.Column(db.JSON, nullable=False)
+
+
 class QuickMatch(db.Model):
     """Immutable match snapshots; result visibility is controlled by server time."""
 
