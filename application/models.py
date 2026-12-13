@@ -126,6 +126,18 @@ class CompetitionSeason(db.Model):
     finished = db.Column(db.Boolean, nullable=False, default=False)
 
 
+class MatchChallenge(db.Model):
+    """Private invitation to a shared match between two managers."""
+    __tablename__ = "fm_match_challenges"
+    id = db.Column(db.Integer, primary_key=True)
+    sender_id = db.Column(db.Integer, db.ForeignKey(Users.id), nullable=False, index=True)
+    recipient_id = db.Column(db.Integer, db.ForeignKey(Users.id), nullable=False, index=True)
+    sender_team_id = db.Column(db.Integer, db.ForeignKey(Teams.id), nullable=False)
+    created_at = db.Column(db.Float, nullable=False)
+    status = db.Column(db.String(12), nullable=False, default="pending")
+    match_id = db.Column(db.Integer, db.ForeignKey(QuickMatch.id), nullable=True, unique=True)
+
+
 class AnonymousUser(AnonymousUserMixin):
     """For non logged users."""
 

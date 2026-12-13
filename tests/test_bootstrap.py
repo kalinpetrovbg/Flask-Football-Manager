@@ -99,7 +99,7 @@ def test_redesigned_pages(client):
     assert b"pythonmanager-logo.webp" in home.data
     assert b"Manchester United" in home.data
     assert b"Available clubs" in home.data
-    assert b"v0.8.1" in home.data
+    assert b"v0.9.0" in home.data
     assert b"app.css" in home.data
     assert client.get("/static/app.css").status_code == 200
     for path in ("/login.html", "/signup.html"):
@@ -283,3 +283,46 @@ def test_competitive_round_does_not_change_budget(client,app,monkeypatch):
     other=app.test_client()
     login(other,"league-other")
     assert other.get(path).status_code==404
+
+
+def test_shared_multiplayer_match(client,app,monkeypatch):
+    from importlib import import_module
+    from application.models import MatchChallenge,QuickMatch
+    clock=[5000.]
+    fake=type("Clock",(),{"time":staticmethod(lambda:clock[0])})
+    monkeypatch.setattr(import_module("application.pages.quick_game"),"time",fake)
+    monkeypatch.setattr(import_module("application.pages.multiplayer"),"time",fake)
+    uid=login(client,"challenger")
+    other=app.test_client()
+    vid=login(other,"challenged")
+    with app.app_context():
+        home=Teams.query.filter_by(name="Barcelona").one().id
+        away=Teams.query.filter_by(name="Arsenal").one().id
+    post(client,"/existing.html",{"team_id":str(home)})
+    post(other,"/existing.html",{"team_id":str(away)})
+    post(other,"/lineup/save",{"formation":"4-3-3","tactic":"high_press"},token_path="/lineup.html")
+    for _ in range(2):
+        assert post(client,"/multiplayer/challenge",{"username":"challenged"},token_path="/multiplayer.html").status_code==302
+    with app.app_context():
+        row=MatchChallenge.query.one()
+        cid=row.id
+    url=f"/multiplayer/challenge/{cid}/accept"
+    assert post(client,url,{},token_path="/multiplayer.html").status_code==403
+    response=post(other,url,{},token_path="/multiplayer.html")
+    path=response.location
+    assert path.startswith("/matches/")
+    assert post(other,url,{},token_path="/multiplayer.html").location==path
+    assert client.get(path).status_code==other.get(path).status_code==200
+    assert client.get(path+"/state").json==other.get(path+"/state").json
+    clock[0]+=90
+    assert client.get(path+"/state").json==other.get(path+"/state").json
+    assert client.get(path+"/state").json["finished"]
+    assert b"Multiplayer" in other.get("/matches").data
+    third=app.test_client()
+    login(third,"outside-manager")
+    assert third.get(path).status_code==404
+    assert third.get(path+"/state").status_code==404
+    with app.app_context():
+        match=QuickMatch.query.one()
+        assert match.away["tactic"]=="high_press"
+        assert match.away["formation"]=="4-3-3"
