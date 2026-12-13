@@ -8,15 +8,15 @@
 {% if user_team %}
 <section class="pm-panel pm-lineup-settings">
 <form method="get" action="{{ url_for('quick_game.lineup') }}" class="pm-tactic-form pm-formation-form">
-<div><label for="formation">Formation</label><select name="formation" id="formation">{% for value in formations %}<option {% if value == formation %}selected{% endif %}>{{ value }}</option>{% endfor %}</select></div>
-<div><label for="tactic">Playing style</label><select name="tactic" id="tactic">{% for value in tactics %}<option value="{{ value }}" {% if value == tactic %}selected{% endif %}>{{ tactic_labels[value] }}</option>{% endfor %}</select></div>
-<button class="pm-button pm-secondary" type="submit">Apply settings</button></form>
-<p class="pm-match-note">{{ tactic_notes[tactic] }} Choose your formation first. Your saved lineup is private to your account.</p>
+<div><label for="formation">Formation</label><select name="formation" id="formation">{% for value in formations %}<option value="{{ value }}" data-requirements='{{ formation_requirements[value]|tojson }}' {% if value == formation %}selected{% endif %}>{{ value }}</option>{% endfor %}</select></div>
+<div><label for="tactic">Playing style</label><select name="tactic" id="tactic">{% for value in tactics %}<option value="{{ value }}" data-note="{{ tactic_notes[value] }}" {% if value == tactic %}selected{% endif %}>{{ tactic_labels[value] }}</option>{% endfor %}</select></div>
+<button id="apply-lineup-settings" class="pm-button pm-secondary" type="submit">Apply settings</button></form>
+<p class="pm-match-note"><span id="tactic-note">{{ tactic_notes[tactic] }}</span> Choose your formation and adjust your starters to match. Your saved lineup is private to your account.</p>
 </section>
 {% if scouting %}<section class="pm-panel pm-squad-panel"><h2>Opponent scouting</h2><p class="pm-match-note">Baseline strengths of the suggested starting lineups, before tactical modifiers. Update your saved lineup to refresh the preview.</p>{% for label,home_rating,away_rating in scouting %}<div class="pm-match-stat"><div><strong>{{ home_rating }}</strong><span>{{ label }}</span><strong>{{ away_rating }}</strong></div><div class="pm-stat-track"><span style="width:{{ (100*home_rating/(home_rating+away_rating)) if home_rating+away_rating else 50 }}%"></span></div></div>{% endfor %}</section>{% endif %}
 <form method="post" id="lineup-selection" class="pm-lineup-form" data-bench-target="{{ bench_target }}">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% if competition %}<input type="hidden" name="competition_id" value="{{ competition.id }}">{% endif %}<input type="hidden" name="selection_mode" value="manual"><input type="hidden" name="team_id" value="{{ user_team.id }}"><input type="hidden" name="formation" value="{{ formation }}"><input type="hidden" name="tactic" value="{{ tactic }}">
-<section class="pm-panel pm-lineup-summary"><div><h2>Starting XI</h2><p id="lineup-count" role="status">{{ starter_ids|length }}/11 starters · {{ bench_ids|length }}/{{ bench_target }} reserves</p></div><a class="pm-button pm-secondary" href="{{ url_for('quick_game.lineup', formation=formation, tactic=tactic, auto=1) }}">Auto select</a></section>
+<section class="pm-panel pm-lineup-summary"><div><h2>Starting XI</h2><p id="lineup-count" role="status">{{ starter_ids|length }}/11 starters · {{ bench_ids|length }}/{{ bench_target }} reserves</p></div><a id="auto-select-lineup" class="pm-button pm-secondary" href="{{ url_for('quick_game.lineup', formation=formation, tactic=tactic, auto=1) }}">Auto select</a></section>
 {% for pos,label,players in groups %}<section class="pm-panel pm-lineup-group" data-position="{{ pos }}" data-required="{{ required[pos] }}">
 <div class="pm-section-heading"><h2>{{ label }}</h2><span class="pm-position-count">{{ players|selectattr('id','in',starter_ids)|list|length }}/{{ required[pos] }} starters</span></div>
 <div class="pm-squad-scroll"><table class="existing pm-lineup-table"><thead><tr><th>Player</th><th>Position rating</th><th>Starter</th><th>Reserve</th></tr></thead><tbody>
@@ -25,6 +25,6 @@
 {% if opp_team and user_team.id != opp_team.id %}<button class="pm-button pm-primary" type="submit" formaction="{{ url_for('quick_game.start_match') }}">Kick off →</button>{% else %}<a class="pm-button pm-primary" href="{{ url_for('quick_game.choose_opponent') }}">Choose opponent →</a>{% endif %}</div>
 <p class="pm-match-note">The engine automatically replaces injured or tired players with eligible reserves in the same position. Up to five substitutions per side; no live manual changes yet.</p></section>
 </form>
-<script src="{{ url_for('static', filename='lineup.js', v='043') }}" defer></script>
+<script src="{{ url_for('static', filename='lineup.js', v='101') }}" defer></script>
 {% else %}<section class="pm-panel"><p>Choose your club to prepare a lineup.</p></section>{% endif %}
 {% endblock %}

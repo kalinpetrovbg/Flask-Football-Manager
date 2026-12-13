@@ -130,7 +130,7 @@ def lineup():
         return [round(sum(getattr(p,k) or 0 for p in group)/len(group)) for k in ("attack","middle","defence")] if group else [0,0,0]
     scouting=list(zip(("Attack","Midfield","Defence"),strengths(selected),strengths(opp_xi))) if ready and len(opp_xi)==11 else []
     return render_template("lineup.html", user_team=home, opp_team=away, formations=FORMATIONS, tactics=TACTICS, scouting=scouting,
-                           formation=formation, tactic=tactic, tactic_labels=TACTIC_LABELS, tactic_notes=TACTIC_NOTES, groups=groups, required=requirements(formation),
+                           formation=formation, tactic=tactic, tactic_labels=TACTIC_LABELS, tactic_notes=TACTIC_NOTES, groups=groups, required=requirements(formation), formation_requirements={shape: requirements(shape) for shape in FORMATIONS},
                            starter_ids=starter_ids, bench_ids=bench_ids, ready=ready,
                            bench_target=min(7, max(0, sum(len(g[2]) for g in groups)-11)), position_rating=position_rating, competition=competition)
 

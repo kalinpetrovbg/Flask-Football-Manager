@@ -99,7 +99,7 @@ def test_redesigned_pages(client):
     assert b"pythonmanager-logo.webp" in home.data
     assert b"Manchester United" in home.data
     assert b"Available clubs" in home.data
-    assert b"v1.0.0" in home.data
+    assert b"v1.0.1" in home.data
     assert b"app.css" in home.data
     assert client.get("/static/app.css").status_code == 200
     for path in ("/login.html", "/signup.html"):
@@ -373,3 +373,23 @@ def test_mini_cup_full_round_flow(client,app,monkeypatch):
         assert len(season.data["results"])==3
         assert db.session.get(ManagedClub,(uid,team)).balance==30_000_000
     assert b"Champion:" in client.get(path).data
+
+
+@pytest.mark.parametrize("shape,counts",[("4-4-2",[1,4,4,2]),("4-3-3",[1,4,3,3]),("4-5-1",[1,4,5,1]),("5-3-2",[1,5,3,2])])
+def test_lineup_formation_metadata(client,app,shape,counts):
+    import json
+    from application.misc.lineups import POSITIONS
+    login(client,"formation-manager")
+    with app.app_context():
+        team=Teams.query.filter_by(name="Barcelona").one().id
+    post(client,"/existing.html",{"team_id":str(team)})
+    response=client.get("/lineup.html?formation="+shape)
+    assert response.status_code==200
+    html=response.data.decode()
+    match=re.search(r'<option value="'+shape+r'" data-requirements=\'([^\']+)\'',html)
+    assert match
+    assert json.loads(match.group(1))==dict(zip(POSITIONS,counts))
+    for pos,count in zip(POSITIONS,counts):
+        assert f'data-position="{pos}" data-required="{count}"' in html
+    assert 'name="formation" value="'+shape+'"' in html
+    assert "lineup.js?v=101" in html
