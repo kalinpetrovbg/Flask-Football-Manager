@@ -99,7 +99,7 @@ def test_redesigned_pages(client):
     assert b"pythonmanager-logo.webp" in home.data
     assert b"Manchester United" in home.data
     assert b"Available clubs" in home.data
-    assert b"v0.4.0" in home.data
+    assert b"v0.4.1" in home.data
     assert b"app.css" in home.data
     assert client.get("/static/app.css").status_code == 200
     for path in ("/login.html", "/signup.html"):
@@ -134,6 +134,8 @@ def test_match_clock_persistence_and_isolation(client, app, monkeypatch):
     assert not client.get(path + "/state").json["finished"]
     clock[0] += .02
     assert client.get(path + "/state").json["finished"]
+    assert len(client.get(path + "/state").json["ratings"][0]) == 11
+    assert b"Match report" in client.get(path).data
     assert b"Barcelona" in client.get("/matches").data
     other = app.test_client()
     login(other, "other-manager")
@@ -141,3 +143,18 @@ def test_match_clock_persistence_and_isolation(client, app, monkeypatch):
     assert other.get(path + "/state").status_code == 404
     with app.app_context():
         assert QuickMatch.query.count() == 1
+
+
+def test_squad_navigation(client, app):
+    assert client.get("/squad.html").status_code == 302
+    login(client, "squad-manager")
+    assert client.get("/squad.html").location.endswith("/select-team.html")
+    with app.app_context():
+        team_id = Teams.query.filter_by(name="Barcelona").one().id
+        assert Players.query.filter_by(team_id=team_id).count() == 11
+    assert post(client, "/existing.html", {"team_id": str(team_id)}).status_code == 302
+    page = client.get("/squad.html", follow_redirects=True)
+    assert page.status_code == 200
+    assert b"First team" in page.data
+    assert b"Busquets" in page.data
+    assert b"Add players" not in page.data

@@ -1,70 +1,12 @@
 {% extends "layout.html" %}
-
-{% block title %}Team - {{ team.name }}{% endblock %}
-
+{% block title %}Squad · {{ team.name }}{% endblock %}
 {% block content %}
-
-<div class="main-content">
-    <div class="new-team team">
-        <div class="new-logo">
-            {% if team.logo and team.logo != "no-logo" %}<img src="/static/images/clubs/{{ team.logo }}.png" width="90" alt="">{% else %}<span class="pm-crest">FC</span>{% endif %}
-        </div>
-        <div class="new-text">
-            <div class="new-name">{{ team.name }}</div>
-            <div class="new-league">{{ team.league }}</div>
-        </div>
-    </div>
-
-    <div class="new-stats">
-        <div class="new-values">
-            <div class="n-val">Overall<br/>{{ team.overall }}</div>
-            <div class="n-val">Attack<br/>{{ team.attack }}</div>
-            <div class="n-val">Middle<br/>{{ team.middle }}</div>
-            <div class="n-val">Defence<br/>{{ team.defence }}</div>
-        </div>
-    </div>
-
-    <table class="existing">
-        <thead>
-        <tr class="existing-header">
-            <th>Name</th>
-            <th>Position</th>
-            <th>Overall</th>
-            <th>Attack</th>
-            <th>Middle</th>
-            <th>Defence</th>
-        </tr>
-        </thead>
-
-        {% if not players %}
-        <tbody>
-        <tr>
-            <td colspan="6">
-                <p class="no-players">There are no players in this team.</p>
-            </td>
-        </tr>
-        </tbody>
-        {% else %}
-        <tbody>
-        {% for p in players %}
-            <tr>
-                <td class="team-name">{{ p.first_name }} {{ p.last_name }}</td>
-                <td class="team-stats">{{ p.position }}</td>
-                <td class="team-stats">{{ p.overall }}</td>
-                <td class="team-stats">{{ p.attack }}</td>
-                <td class="team-stats">{{ p.middle }}</td>
-                <td class="team-stats">{{ p.defence }}</td>
-            </tr>
-        {% endfor %}
-        </tbody>
-        {% endif %}
-    </table>
-
-    {% if can_edit %}<p class="add-players">
-        <a href="/add-players/{{ team.id }}.html" target="_parent">
-            <button>Add players</button>
-        </a>
-    </p>{% endif %}
-</div>
-
+<div class="pm-heading"><div><h1>Squad</h1><p>{{ team.name }} · {{ team.league }}</p></div><a class="pm-button pm-secondary" href="/existing.html">Browse clubs</a></div>
+<section class="pm-panel"><div class="pm-club-identity">{% if team.logo and team.logo != 'no-logo' %}<img src="{{ url_for('static', filename='images/clubs/' ~ team.logo ~ '.png') }}" width="66" height="66" alt="">{% else %}<span class="pm-crest">FC</span>{% endif %}<div><strong>{{ team.name }}</strong><small>{{ players|length }} players · {{ team.league }}</small></div></div>
+<div class="pm-ratings">{% for label,value in [('Overall',team.overall),('Attack',team.attack),('Midfield',team.middle),('Defence',team.defence)] %}<div><strong>{{ value }}</strong><small>{{ label }}</small></div>{% endfor %}</div>
+{% if can_edit %}<a class="pm-button pm-primary" href="{{ url_for('main.add_players', team_id=team.id) }}">Add players +</a>{% endif %}
+</section>
+<section class="pm-panel pm-squad-panel"><h2>First team <small>{{ players|length }} players</small></h2>{% if team.logo in ['bar','rea','juv','rom','ars','man'] %}<p class="pm-match-note">Classic demo roster · illustrative ratings, not current squad data.</p>{% endif %}
+<div class="pm-squad-scroll"><table class="existing pm-squad-table"><thead><tr class="existing-header"><th scope="col">Player</th><th scope="col">Position</th><th scope="col">OVR</th><th scope="col">ATT</th><th scope="col">MID</th><th scope="col">DEF</th></tr></thead><tbody>
+{% for p in players %}<tr><td><strong>{{ p.first_name or '' }} {{ p.last_name or '' }}</strong></td><td class="ex-stats"><span class="pm-position" data-position="{{ p.position }}">{{ p.position }}</span></td><td class="ex-stats"><strong class="pm-overall">{{ p.overall }}</strong></td><td class="ex-stats">{{ p.attack }}</td><td class="ex-stats">{{ p.middle }}</td><td class="ex-stats">{{ p.defence }}</td></tr>{% else %}<tr><td colspan="6">No players in this squad yet.</td></tr>{% endfor %}</tbody></table></div></section>
 {% endblock %}

@@ -33,6 +33,15 @@ def settings():
     return render_template("settings.html", user_team=user_team)
 
 
+@main.route("/squad.html")
+@login_required
+def squad():
+    team = db.session.get(Teams, current_user.team_id) if current_user.team_id else None
+    if team is None:
+        return redirect(url_for("quick_game.select_team"))
+    return redirect(url_for("main.team_page", team_id=team.id))
+
+
 @main.route("/team/<int:team_id>.html")
 def team_page(team_id):
     """Renders a page for each team."""
@@ -41,6 +50,8 @@ def team_page(team_id):
     user_team = Teams.query.filter_by(id=user.team_id).first()
     team = db.get_or_404(Teams, team_id)
     players = Players.query.filter_by(team_id=team.id).all()
+    order = {"GK": 0, "DEF": 1, "MID": 2, "ATT": 3}
+    players.sort(key=lambda p: (order.get(p.position, 4), -(p.overall or 0), p.id))
     ownership = db.session.get(TeamOwnership, team_id)
     can_edit = current_user.is_authenticated and ownership is not None and ownership.user_id == current_user.id
     return render_template("team.html", team=team, players=players, user_team=user_team, can_edit=can_edit)

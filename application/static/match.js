@@ -22,13 +22,36 @@
             list.prepend(row);
         }
         eventCount = state.events.length;
+        byId("match-commentary-title").textContent = state.finished ? "Match report" : "Live commentary";
+        for (const element of document.querySelectorAll("[data-scorers]")) {
+            element.replaceChildren(...(state.scorers || []).filter(g => g.side === Number(element.dataset.scorers)).map(g => {
+                const div = document.createElement("div");
+                div.textContent = g.player + " " + g.minute + "′";
+                return div;
+            }));
+        }
+        if (state.finished && state.ratings && state.ratings.length) {
+            byId("match-ratings").hidden = false;
+            for (const table of document.querySelectorAll("[data-ratings]")) {
+                table.replaceChildren(...state.ratings[Number(table.dataset.ratings)].map(p => {
+                    const tr = document.createElement("tr");
+                    for (const val of [p.name + " (" + p.position + ")", p.rating.toFixed(1), p.goals, p.assists]) {
+                        const td = document.createElement("td");
+                        td.textContent = val;
+                        tr.append(td);
+                    }
+                    return tr;
+                }));
+            }
+        }
         for (const element of document.querySelectorAll("[data-stat]")) {
             const key = element.dataset.stat;
             const [home, away] = state.stats[key];
             const suffix = key === "possession" ? "%" : "";
             element.querySelector("[data-home]").textContent = home + suffix;
             element.querySelector("[data-away]").textContent = away + suffix;
-            element.querySelector("[data-bar]").style.width = (home + away ? home * 100 / (home + away) : 50) + "%";
+            element.querySelector(".pm-stat-track").classList.toggle("pm-stat-empty", home + away === 0);
+            element.querySelector("[data-bar]").style.width = (home + away ? home * 100 / (home + away) : 0) + "%";
         }
     }
     async function poll() {
