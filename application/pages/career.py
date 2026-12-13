@@ -4,7 +4,7 @@ from flask_login import login_required, current_user
 from application import db
 from application.models import Teams, ClubTransaction, Players
 from application.misc.career import (activate, lock_manager, career_for, career_players,
-    catalog_players, buy, sell, fee, wages, is_catalog, MIN_SQUAD, MAX_SQUAD)
+    catalog_players, buy, sell, fee, is_catalog, MIN_SQUAD, MAX_SQUAD)
 
 career = Blueprint("career",__name__)
 
@@ -22,8 +22,7 @@ def overview():
         ClubTransaction.id.desc()).limit(50).all() if club else []
     players = career_players(club) if club else []
     return render_template("career.html",team=team,club=club,transactions=transactions,
-                           players=players,eligible=is_catalog(team),fee=fee,wages=wages,
-                           wage_bill=sum(wages(p) for p in players),min_squad=MIN_SQUAD,max_squad=MAX_SQUAD)
+                           players=players,eligible=is_catalog(team),fee=fee,min_squad=MIN_SQUAD,max_squad=MAX_SQUAD)
 
 
 @career.post("/career/activate")
@@ -60,7 +59,7 @@ def market():
     results=players.limit(200).all()
     teams={t.id:t.name for t in Teams.query.all()}
     return render_template("transfers.html",team=team,club=club,players=results,teams=teams,
-                           fee=fee,wages=wages,q=query,position=pos,max_squad=MAX_SQUAD)
+                           fee=fee,q=query,position=pos,max_squad=MAX_SQUAD)
 
 
 @career.post("/transfers/<action>")

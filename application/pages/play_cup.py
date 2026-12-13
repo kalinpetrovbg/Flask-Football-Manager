@@ -4,7 +4,7 @@ from flask import Blueprint, render_template, redirect, url_for, request, sessio
 from flask_login import login_required,current_user
 from application import db
 from application.models import CompetitionSeason, Teams, QuickMatch
-from application.misc.career import career_for, lock_manager, settle_fixture
+from application.misc.career import career_for, lock_manager
 from application.misc.competitions import new_season, next_opponent, standings, complete_round
 from application.misc.match_engine import MATCH_MINUTES
 
@@ -51,7 +51,7 @@ def detail(season_id):
     match=db.session.get(QuickMatch,season.pending_match_id) if season.pending_match_id else None
     return render_template("competition.html",season=season,names=names,opponent=next_opponent(season),
                            table=standings(season.data),match=match,
-                           ready=match and time.time()-match.started_at>=MATCH_MINUTES)
+                           ready=match and time.time()-match.started_at>=len(match.frames))
 
 
 @play_cup.post("/competitions/<int:season_id>/prepare")
@@ -77,13 +77,12 @@ def finish(season_id):
     match=db.session.get(QuickMatch,season.pending_match_id)
     if not match or match.user_id!=current_user.id or match.home.get("competition_id")!=season.id:
         abort(409)
-    if time.time()-match.started_at<MATCH_MINUTES:
+    if time.time()-match.started_at<len(match.frames):
         return redirect(url_for("quick_game.match_page",match_id=match.id))
     club=career_for(current_user.id,season.team_id)
     if not club:
         abort(409)
     score=match.frames[-1]["score"]
-    settle_fixture(club,f"season:{season.id}:round:{season.data['round']}",score,match.home["wage_bill"])
-    complete_round(season,score)
+    complete_round(season,score,penalties=match.frames[-1].get('penalties'))
     db.session.commit()
     return redirect(url_for("play_cup.detail",season_id=season.id))

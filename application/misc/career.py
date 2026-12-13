@@ -77,9 +77,6 @@ def fee(player):
     return 100_000 + 1000*position_rating(player)**2
 
 
-def wages(player):
-    return 5000 + 200*position_rating(player)
-
 
 def catalog_players():
     return Players.query.join(Teams,Players.team_id==Teams.id).outerjoin(
@@ -129,13 +126,3 @@ def sell(career, player_id):
     career.player_ids = [i for i in career.player_ids if i != player_id]
     ledger(career,fee(player)*60//100,"Sold "+player_name(player))
 
-
-def settle_fixture(career, key, score, roster_wages):
-    """Settle a completed competitive fixture once. Never used for friendlies."""
-    prefix = f"{career.user_id}:{career.team_id}:{key}"
-    if ClubTransaction.query.filter_by(settlement_key=prefix+":income").first():
-        return False
-    reward = 650_000 + (250_000 if score[0]>score[1] else 100_000 if score[0]==score[1] else 0)
-    ledger(career,reward,"Match revenue and sponsor bonus",prefix+":income")
-    ledger(career,-roster_wages,"Matchday squad wages",prefix+":wages")
-    return True

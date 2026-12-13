@@ -7,9 +7,13 @@
     let eventCount = list.children.length;
     function render(state) {
         byId("match-minute").textContent = state.minute + "′";
-        byId("match-status").textContent = state.finished ? "Full-time" : (state.minute === 45 ? "Half-time" : "Live match");
+        byId("match-status").textContent = state.finished ? "Full-time" : (state.minute === 45 || state.minute === 105 ? "Half-time" : state.minute >= 90 ? "Extra time" : "Live match");
         byId("match-score").textContent = state.score.join(" : ");
+        byId("match-progress").max = state.duration;
         byId("match-progress").value = state.minute;
+        byId("match-end-minute").textContent = state.duration + "′";
+        byId("match-penalties").hidden = !state.penalties;
+        if (state.penalties) byId("match-penalties").textContent = "Penalties: " + state.penalties.join(" : ");
         byId("fitness-home").textContent = state.fitness[0] + "%";
         byId("fitness-away").textContent = state.fitness[1] + "%";
         byId("match-replay").hidden = !state.finished;
