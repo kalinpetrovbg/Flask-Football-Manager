@@ -99,7 +99,7 @@ def test_redesigned_pages(client):
     assert b"pythonmanager-logo.webp" in home.data
     assert b"Manchester United" in home.data
     assert b"Available clubs" in home.data
-    assert b"v0.4.3" in home.data
+    assert b"v0.4.5" in home.data
     assert b"app.css" in home.data
     assert client.get("/static/app.css").status_code == 200
     for path in ("/login.html", "/signup.html"):
@@ -134,7 +134,7 @@ def test_match_clock_persistence_and_isolation(client, app, monkeypatch):
     assert not client.get(path + "/state").json["finished"]
     clock[0] += .02
     assert client.get(path + "/state").json["finished"]
-    assert len(client.get(path + "/state").json["ratings"][0]) == 11
+    assert len(client.get(path + "/state").json["ratings"][0]) >= 11
     assert b"Match report" in client.get(path).data
     assert b"Barcelona" in client.get("/matches").data
     other = app.test_client()
@@ -203,8 +203,8 @@ def test_manual_lineup_persistence_validation_and_match(client, app, monkeypatch
     assert b"Starting lineups" in client.get(path).data
     clock[0] += 90
     state = client.get(path + "/state").json
-    assert {p["id"] for p in state["ratings"][0]} == set(starters)
-    assert all(g["player_id"] in starters for g in state["events"] if g["kind"] == "goal" and g.get("side") == 0)
+    assert set(starters) <= {p["id"] for p in state["ratings"][0]} <= set(starters+bench)
+    assert all(g["player_id"] in starters+bench for g in state["events"] if g["kind"] == "goal" and g.get("side") == 0)
     with app.app_context():
         match = QuickMatch.query.filter_by(user_id=uid).one()
         assert {p["id"] for p in match.home["bench"]} == set(bench)

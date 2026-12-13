@@ -8,8 +8,32 @@ import random
 
 MATCH_MINUTES = 90
 FORMATIONS = {"4-4-2": (1.0, 1.0, 1.0), "4-3-3": (1.12, .96, .94), "4-5-1": (.88, 1.12, 1.04), "5-3-2": (.91, .94, 1.15)}
-TACTICS = {"balanced": (1., 1., 1.), "attacking": (1.15, 1.02, .87), "defensive": (.86, .98, 1.16)}
-STAT_NAMES = ("possession", "shots", "shots_on_target", "corners", "fouls", "yellow_cards")
+TACTICS = {
+    "balanced": (1., 1., 1.),
+    "attacking": (1.15, 1.02, .87),
+    "defensive": (.86, .98, 1.16),
+    "counterattack": (1.10, .86, 1.13),
+    "possession": (.95, 1.20, .98),
+    "high_press": (1.12, 1.12, .94),
+    "direct_play": (1.14, .92, .99),
+}
+TACTIC_LABELS = {
+    "balanced": "Balanced", "attacking": "Attacking", "defensive": "Defensive",
+    "counterattack": "Counterattack", "possession": "Possession",
+    "high_press": "High press", "direct_play": "Direct play",
+}
+TACTIC_NOTES = {
+    "balanced": "No special bonuses or risks.",
+    "attacking": "More attacking threat, less defensive protection.",
+    "defensive": "Protect your goal at the cost of attacking chances.",
+    "counterattack": "Concede possession and threaten on the break.",
+    "possession": "Control the midfield with patient passing.",
+    "high_press": "Win the ball higher up, but tire faster and risk more fouls.",
+    "direct_play": "Create chances through quicker, more direct attacks.",
+}
+WORK_RATE = {"high_press": 1.35, "attacking": 1.13, "defensive": .87, "counterattack": .98, "possession": .92, "direct_play": 1.07, "balanced": 1.}
+MAX_SUBSTITUTIONS = 5
+STAT_NAMES = ("possession", "shots", "shots_on_target", "corners", "fouls", "yellow_cards", "red_cards", "injuries", "substitutions")
 
 
 @dataclass(frozen=True)
@@ -68,28 +92,71 @@ def actor(rng, lineup, skill, exclude=None, position=None):
     return rng.choices(pool, weights=[max(1, p.skill({'attack':'finishing','middle':'passing','defence':'tackling'}.get(skill, skill), getattr(p, skill))) for p in pool], k=1)[0]
 
 
-def simulate(home, away, formation="4-4-2", tactic="balanced", rng=None, *, home_lineup=None, away_lineup=None, away_formation="4-4-2"):
+def simulate(home, away, formation="4-4-2", tactic="balanced", rng=None, *, home_lineup=None, away_lineup=None, away_formation="4-4-2", home_bench=(), away_bench=(), home_form=None):
     rng = rng or random.Random()
     fm, tm = FORMATIONS[formation], TACTICS[tactic]
-    lineups = (select_eleven(home, formation) if home_lineup is None else tuple(home_lineup),
-               select_eleven(away, away_formation) if away_lineup is None else tuple(away_lineup))
-    def lineup_strength(club, lineup):
-        if not lineup:
-            return (club.attack, club.middle, club.defence)
-        return tuple(max(1, sum(getattr(p, k) for p in lineup)/len(lineup)) for k in ("attack", "middle", "defence"))
-    h = [v*x*y for v,x,y in zip(lineup_strength(home,lineups[0]),fm,tm)]
-    a = [v*x for v,x in zip(lineup_strength(away,lineups[1]), FORMATIONS[away_formation])]
+    lineups = [list(select_eleven(home, formation) if home_lineup is None else home_lineup),
+               list(select_eleven(away, away_formation) if away_lineup is None else away_lineup)]
+    benches = [list(home_bench), list(away_bench)]
+    participants = [list(x) for x in lineups]
+    energy = [{p.id: 100. for p in lineups[i] + benches[i]} for i in range(2)]
+    minutes = [{p.id: 0 for p in lineups[i] + benches[i]} for i in range(2)]
+    bookings = [{p.id: 0 for p in lineups[i] + benches[i]} for i in range(2)]
+    ratings = [{p.id: 6.0 for p in lineups[i] + benches[i]} for i in range(2)]
+    goals = [{p.id: 0 for p in lineups[i] + benches[i]} for i in range(2)]
+    assists = [{p.id: 0 for p in lineups[i] + benches[i]} for i in range(2)]
     clubs = (home, away)
-    strength = (h, a)
-    ratings = [{p.id: 6.0 for p in lineup} for lineup in lineups]
-    goals = [{p.id: 0 for p in lineup} for lineup in lineups]
-    assists = [{p.id: 0 for p in lineup} for lineup in lineups]
-    possession = max(.25, min(.75, (h[1] + 4) / (h[1] + a[1] + 4)))
+    forms = (home_form or {}, {})
+    work_rates = (WORK_RATE[tactic], 1.)
+    def lineup_strength(side):
+        lineup = lineups[side]
+        club = clubs[side]
+        if not participants[side]:
+            return (club.attack, club.middle, club.defence)
+        return tuple(max(1, sum(getattr(p,k) * (.65 + .35*energy[side][p.id]/100)
+                         * max(.9,min(1.1,forms[side].get(p.id,1.))) for p in lineup)/11)
+                     for k in ("attack", "middle", "defence"))
+    def replace_player(side, player, events, reason):
+        if stats["substitutions"][side] >= MAX_SUBSTITUTIONS:
+            return False
+        candidates = [p for p in benches[side] if p.position == player.position]
+        if not candidates:
+            return False
+        replacement = max(candidates, key=lambda p: p.attack+p.middle+p.defence)
+        benches[side].remove(replacement)
+        lineups[side].remove(player)
+        lineups[side].append(replacement)
+        participants[side].append(replacement)
+        stats["substitutions"][side] += 1
+        events.append({"kind":"substitution","side":side,"out_id":player.id,"in_id":replacement.id,
+                       "text":f"SUBSTITUTION ({clubs[side].name}): {replacement.name} replaces {player.name} ({reason})."})
+        return True
     score = [0, 0]
     stats = {key: [0, 0] for key in STAT_NAMES}
     frames = []
     for minute in range(1, MATCH_MINUTES + 1):
         events = []
+        for team_side in range(2):
+            for player in list(lineups[team_side]):
+                # Small per-player match-only injury risk, increased by fatigue.
+                risk = .00018 + (100-energy[team_side][player.id])*.000009
+                if rng.random() < risk:
+                    stats["injuries"][team_side] += 1
+                    events.append({"kind":"injury","side":team_side,"player_id":player.id,
+                                   "text":f"INJURY: {player.name} cannot continue."})
+                    if not replace_player(team_side, player, events, "injury"):
+                        lineups[team_side].remove(player)
+                elif minute in (60, 70, 80) and player.position != "GK" and energy[team_side][player.id] < 76:
+                    if stats["substitutions"][team_side] < 3:
+                        replace_player(team_side, player, events, "fatigue")
+            for player in lineups[team_side]:
+                minutes[team_side][player.id] += 1
+                stamina = max(1,min(99,player.skill("stamina",70)))
+                energy[team_side][player.id] = max(25, energy[team_side][player.id] - (1.05-.006*stamina)*work_rates[team_side])
+        h = [v*x*y for v,x,y in zip(lineup_strength(0),fm,tm)]
+        a = [v*x for v,x in zip(lineup_strength(1),FORMATIONS[away_formation])]
+        strength = (h,a)
+        possession = max(.25,min(.75,(h[1]+4)/(h[1]+a[1]+4)))
         side = 0 if rng.random() < possession else 1
         stats["possession"][side] += 1
         name = clubs[side].name
@@ -149,7 +216,7 @@ def simulate(home, away, formation="4-4-2", tactic="balanced", rng=None, *, home
             taker = actor(rng, lineups[side], "middle")
             text = f"{taker.name} prepares to take a corner for {name}." if taker else f"{name} win a corner."
             events.append({"kind": "corner", "text": text})
-        elif rng.random() < .12:
+        elif rng.random() < (.15 if tactic == "high_press" and side == 1 else .12):
             foul_side = 1 - side
             stats["fouls"][foul_side] += 1
             foul_name = clubs[foul_side].name
@@ -159,7 +226,14 @@ def simulate(home, away, formation="4-4-2", tactic="balanced", rng=None, *, home
                 stats["yellow_cards"][foul_side] += 1
                 if offender:
                     ratings[foul_side][offender.id] -= .35
+                    bookings[foul_side][offender.id] += 1
                 events.append({"kind": "card", "text": f"Yellow card for {offender_name} ({foul_name}) after a late challenge."})
+                if offender and bookings[foul_side][offender.id] == 2:
+                    stats["red_cards"][foul_side] += 1
+                    ratings[foul_side][offender.id] -= .8
+                    lineups[foul_side].remove(offender)
+                    events.append({"kind":"red_card","side":foul_side,"player_id":offender.id,
+                                   "text":f"RED CARD! {offender.name} is sent off for a second booking."})
             else:
                 events.append({"kind": "foul", "text": f"{offender_name} commits a foul. The referee awards a free kick."})
         if minute == 45:
@@ -169,11 +243,12 @@ def simulate(home, away, formation="4-4-2", tactic="balanced", rng=None, *, home
         home_pct = round(stats["possession"][0] * 100 / minute)
         snapshot = {k: list(v) for k, v in stats.items()}
         snapshot["possession"] = [home_pct, 100-home_pct]
-        frames.append({"minute": minute, "score": list(score), "stats": snapshot, "events": events})
+        fitness = [round(sum(energy[i][p.id] for p in lineups[i])/len(lineups[i])) if lineups[i] else 0 for i in range(2)]
+        frames.append({"minute": minute, "score": list(score), "stats": snapshot, "events": events, "fitness": fitness})
     frames[-1]["ratings"] = [
         [{"id": p.id, "name": p.name, "position": p.position, "rating": round(max(1, min(10, ratings[side][p.id])), 1),
-          "goals": goals[side][p.id], "assists": assists[side][p.id]} for p in lineup]
-        for side, lineup in enumerate(lineups)
+          "goals": goals[side][p.id], "assists": assists[side][p.id], "minutes": minutes[side][p.id], "fitness": round(energy[side][p.id])} for p in lineup]
+        for side, lineup in enumerate(participants)
     ]
     return frames
 
@@ -186,5 +261,5 @@ def public_state(frames, elapsed):
         events.extend({"minute": item["minute"], **event} for event in item["events"])
     scorers = [{"minute": event["minute"], "side": event["side"], "player": event.get("player") or "Unknown scorer"}
                for event in events if event["kind"] == "goal" and "side" in event]
-    return {"minute": minute, "finished": minute == MATCH_MINUTES, "score": frame["score"], "stats": frame["stats"],
-            "events": events, "scorers": scorers, "ratings": frame.get("ratings", []) if minute == MATCH_MINUTES else []}
+    return {"minute": minute, "finished": minute == MATCH_MINUTES, "score": frame["score"], "stats": {key: frame["stats"].get(key, [0,0]) for key in STAT_NAMES},
+            "events": events, "scorers": scorers, "ratings": frame.get("ratings", []) if minute == MATCH_MINUTES else [], "fitness": frame.get("fitness", [100,100])}
