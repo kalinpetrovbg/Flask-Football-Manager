@@ -34,10 +34,11 @@ def create_app(test_config=None):
     from application.pages.multiplayer import multiplayer
     from application.pages.play_cup import play_cup
     from application.pages.quick_game import quick_game
+    from application.pages.career import career
     from application.misc.sample_db import create_sample
     from application.misc.update import update_teams
 
-    for blueprint in (auth, main, create_team, multiplayer, play_cup, quick_game):
+    for blueprint in (auth, main, create_team, multiplayer, play_cup, quick_game, career):
         app.register_blueprint(blueprint)
 
     def initialize_database():
@@ -67,13 +68,15 @@ def create_app(test_config=None):
     # Additive bootstrap migration: existing teams are deliberately not assigned
     # to users based on the old, freely selectable team_id field.
     # The current deployment runs a single Gunicorn worker.
-    from application.models import TeamOwnership, QuickMatch, PlayerAttributes, LineupPreference
+    from application.models import TeamOwnership, QuickMatch, PlayerAttributes, LineupPreference, ManagedClub, ClubTransaction
     with app.app_context():
         schema = inspect(db.engine)
         if schema.has_table('fm_users') and schema.has_table('fm_teams'):
             TeamOwnership.__table__.create(bind=db.engine, checkfirst=True)
             QuickMatch.__table__.create(bind=db.engine, checkfirst=True)
             LineupPreference.__table__.create(bind=db.engine, checkfirst=True)
+            ManagedClub.__table__.create(bind=db.engine, checkfirst=True)
+            ClubTransaction.__table__.create(bind=db.engine, checkfirst=True)
             from application.misc.demo_rosters import fill_empty_demo_rosters
             fill_empty_demo_rosters()
             PlayerAttributes.__table__.create(bind=db.engine, checkfirst=True)

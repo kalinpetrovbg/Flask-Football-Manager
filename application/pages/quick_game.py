@@ -8,6 +8,7 @@ from application import db
 from application.misc.match_engine import Club, FORMATIONS, TACTICS, TACTIC_LABELS, TACTIC_NOTES, MATCH_MINUTES, simulate, public_state
 from application.models import Teams, Users, QuickMatch, Players, LineupPreference
 from application.misc.player_attributes import skills_for_players
+from application.misc.career import home_roster
 from application.misc.lineups import requirements, auto_selection, validate_selection, POSITION_LABELS, position_rating
 
 quick_game = Blueprint("quick_game", __name__)
@@ -94,7 +95,7 @@ def resolve_selection(team, players, formation):
 def lineup():
     home = selected_team()
     away = opponent()
-    players = roster(home)
+    players = home_roster(current_user.id,home)
     saved = preference(home)
     formation = request.args.get("formation", saved.formation if saved else "4-4-2")
     tactic = request.args.get("tactic", saved.tactic if saved else "balanced")
@@ -131,7 +132,7 @@ def save_lineup():
     if formation not in FORMATIONS or tactic not in TACTICS:
         abort(400)
     try:
-        starters, bench = resolve_selection(home, roster(home), formation)
+        starters, bench = resolve_selection(home, home_roster(current_user.id,home), formation)
     except ValueError as exc:
         flash(str(exc), "error")
         return redirect(url_for("quick_game.lineup", formation=formation, tactic=tactic))
@@ -174,7 +175,7 @@ def start_match():
     if not home or not away or home.id == away.id:
         flash("Choose two different teams before kick-off.", "error")
         return redirect(url_for("quick_game.lineup"))
-    home_players, away_players = roster(home), roster(away)
+    home_players, away_players = home_roster(current_user.id,home), roster(away)
     try:
         starters, bench = resolve_selection(home, home_players, formation)
     except ValueError as exc:

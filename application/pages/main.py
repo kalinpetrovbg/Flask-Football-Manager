@@ -12,6 +12,7 @@ from application.models import Teams, Players, TeamOwnership, PlayerAttributes
 
 from application.misc.player_attributes import GROUPS, LABELS, skills_for_players, generate_skills
 from application.misc.expanded_rosters import DEMO_CLUB_NAMES
+from application.misc.career import career_for, home_roster, view_team, activate, is_catalog, lock_manager
 
 main = Blueprint("main", __name__)
 
@@ -24,7 +25,7 @@ def index():
     user_team = Teams.query.filter_by(id=user.team_id).first()
 
     clubs = Teams.query.filter(Teams.logo != "no-logo").order_by(Teams.name).limit(6).all()
-    return render_template("index.html", user_team=user_team, clubs=clubs)
+    return render_template("index.html", user_team=view_team(current_user.id if current_user.is_authenticated else None,user_team), clubs=clubs)
 
 
 @main.route("/settings.html")
@@ -52,12 +53,15 @@ def team_page(team_id):
     user = current_user
     user_team = Teams.query.filter_by(id=user.team_id).first()
     team = db.get_or_404(Teams, team_id)
-    players = Players.query.filter_by(team_id=team.id).all()
+    private = current_user.is_authenticated and current_user.team_id == team.id and career_for(current_user.id,team.id)
+    players = home_roster(current_user.id,team) if private else Players.query.filter_by(team_id=team.id).all()
+    if private:
+        team = view_team(current_user.id,team)
     order = {"GK": 0, "DEF": 1, "MID": 2, "ATT": 3}
     players.sort(key=lambda p: (order.get(p.position, 4), -(p.overall or 0), p.id))
     ownership = db.session.get(TeamOwnership, team_id)
     can_edit = current_user.is_authenticated and ownership is not None and ownership.user_id == current_user.id
-    return render_template("team.html", team=team, players=players, user_team=user_team, can_edit=can_edit, demo=team.name in DEMO_CLUB_NAMES)
+    return render_template("team.html", team=team, players=players, user_team=user_team, can_edit=can_edit, demo=team.name in DEMO_CLUB_NAMES, private=private)
 
 
 @main.get("/player/<int:player_id>.html")
@@ -80,7 +84,10 @@ def existing_teams():
         if selected_id is None:
             abort(400)
         selected = db.get_or_404(Teams, selected_id)
+        lock_manager(user.id)
         user.team_id = selected.id
+        if is_catalog(selected):
+            activate(user.id,selected)
         db.session.commit()
 
         return redirect(url_for("auth.profile"))
