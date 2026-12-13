@@ -1,6 +1,8 @@
-# Flask Footlball Manager
+# PythonManager
 
-FFM is a web based online football game based on Python and Flask.
+<img src="application/static/images/pythonmanager-logo.webp" alt="PythonManager logo" width="240">
+
+A football management game where you build your team, play quick matches, compete in tournaments and challenge friends in multiplayer mode. Built with Python and Flask.
 
 ## Features
 You can select a team and play matches in a single or multiplayer mode.
