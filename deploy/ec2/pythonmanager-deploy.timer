@@ -1,0 +1,10 @@
+[Unit]
+Description=Check for a new tested PythonManager revision
+
+[Timer]
+OnStartupSec=30s
+OnUnitInactiveSec=2min
+Unit=pythonmanager-deploy.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,8 @@
+[Unit]
+Description=Deploy a tested PythonManager staging revision
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/pythonmanager-deploy
+TimeoutStartSec=900
+NoNewPrivileges=true
