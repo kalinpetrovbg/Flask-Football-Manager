@@ -20,6 +20,8 @@ sha=$(git -C "$root" rev-parse FETCH_HEAD)
 release="$releases/$sha"
 previous=$(readlink -f "$state/current" 2>/dev/null || true)
 if [[ "$previous" == "$release" ]]; then
+    systemctl --user enable pythonmanager.service >/dev/null
+    systemctl --user is-active --quiet pythonmanager.service || systemctl --user start pythonmanager.service
     exit 0
 fi
 if [[ -f "$state/failed" && "$(cat "$state/failed")" == "$sha" ]]; then
@@ -72,6 +74,7 @@ healthy() {
 
 switch_release "$release"
 if systemctl --user restart pythonmanager.service && healthy; then
+    systemctl --user enable pythonmanager.service
     rm -f "$state/failed"
     echo "Deployed $sha successfully."
     # Keep only the current and previous release.
