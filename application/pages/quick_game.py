@@ -10,6 +10,7 @@ from application.models import Teams, Users, QuickMatch, Players, LineupPreferen
 from application.misc.player_attributes import skills_for_players
 from application.misc.career import home_roster, career_for
 from application.misc.competitions import next_opponent
+from application.misc.multiplayer import matches_for
 from application.misc.lineups import requirements, auto_selection, validate_selection, POSITION_LABELS, position_rating
 
 quick_game = Blueprint("quick_game", __name__)
@@ -149,7 +150,7 @@ def save_lineup():
 
 
 def latest_match():
-    return QuickMatch.query.filter_by(user_id=current_user.id).order_by(QuickMatch.id.desc()).first()
+    return matches_for(current_user.id).order_by(QuickMatch.id.desc()).first()
 
 
 def state(match, now=None):
@@ -249,7 +250,7 @@ def start_match():
 
 
 def owned_match(match_id):
-    return QuickMatch.query.filter_by(id=match_id, user_id=current_user.id).first_or_404()
+    return matches_for(current_user.id).filter(QuickMatch.id==match_id).first_or_404()
 
 
 @quick_game.get("/matches/<int:match_id>")
@@ -271,7 +272,7 @@ def match_state(match_id):
 @quick_game.get("/matches")
 @login_required
 def match_history():
-    matches = QuickMatch.query.filter_by(user_id=current_user.id).order_by(QuickMatch.id.desc()).limit(30).all()
+    matches = matches_for(current_user.id).order_by(QuickMatch.id.desc()).limit(30).all()
     return render_template("match-history.html", matches=[(m, state(m)) for m in matches])
 
 

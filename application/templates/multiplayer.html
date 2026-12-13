@@ -1,11 +1,6 @@
-{% extends "layout.html" %}
-
-{% block title %}Multiplayer{% endblock %}
-
-{% block content %}
-
-<div class="main-content">
-    <div class="main-title">Play against a friend</div>
-</div>
-
+{% extends "layout.html" %}{% block title %}Multiplayer · PythonManager{% endblock %}{% block content %}
+<div class="pm-heading"><div><h1>Multiplayer</h1><p>Challenge another manager to a shared 90-second match.</p></div><a class="pm-button pm-secondary" href="/lineup.html">Prepare your lineup</a></div>
+{% for category,message in get_flashed_messages(with_categories=true) %}<div class="pm-alert" role="status">{{ message }}</div>{% endfor %}
+<section class="pm-panel"><h2>Challenge a manager</h2>{% if active %}<form method="post" action="{{ url_for('multiplayer.challenge') }}" class="pm-tactic-form pm-formation-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><div><label for="username">Manager username</label><input id="username" name="username" required maxlength="64"></div><button class="pm-button pm-primary">Send challenge</button></form><p class="pm-match-note">Both managers use their saved lineups and tactics at acceptance, or automatic selection if none is saved. No live manual substitutions. Invitations expire after 24 hours.</p>{% else %}<p>Activate a club career first.</p><a class="pm-button pm-primary" href="/career">Club career</a>{% endif %}</section>
+<section class="pm-panel pm-squad-panel"><h2>Challenges</h2>{% for row in rows %}<div class="pm-fixture"><span>{{ names[row.sender_id] }} → {{ names[row.recipient_id] }}</span><strong>{{ "Expired" if row.status=="pending" and now-row.created_at>=lifetime else row.status|capitalize }}</strong><div>{% if row.status=="accepted" %}<a class="pm-button pm-secondary" href="{{ url_for('quick_game.match_page',match_id=row.match_id) }}">View match →</a>{% elif row.status=="pending" and now-row.created_at<lifetime %}{% for action in (["accept","decline"] if row.recipient_id==current_user.id else ["cancel"]) %}<form method="post" action="{{ url_for('multiplayer.respond',challenge_id=row.id,action=action) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="pm-button {{ 'pm-primary' if action=='accept' else 'pm-secondary' }}">{{ action|capitalize }}</button></form>{% endfor %}{% endif %}</div></div>{% else %}<p>No challenges yet.</p>{% endfor %}</section>
 {% endblock %}

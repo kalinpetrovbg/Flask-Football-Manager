@@ -93,7 +93,7 @@ def actor(rng, lineup, skill, exclude=None, position=None):
     return rng.choices(pool, weights=[max(1, p.skill({'attack':'finishing','middle':'passing','defence':'tackling'}.get(skill, skill), getattr(p, skill))) for p in pool], k=1)[0]
 
 
-def simulate(home, away, formation="4-4-2", tactic="balanced", rng=None, *, home_lineup=None, away_lineup=None, away_formation="4-4-2", home_bench=(), away_bench=(), home_form=None, knockout=False):
+def simulate(home, away, formation="4-4-2", tactic="balanced", rng=None, *, home_lineup=None, away_lineup=None, away_formation="4-4-2", home_bench=(), away_bench=(), home_form=None, knockout=False, away_tactic='balanced'):
     rng = rng or random.Random()
     fm, tm = FORMATIONS[formation], TACTICS[tactic]
     lineups = [list(select_eleven(home, formation) if home_lineup is None else home_lineup),
@@ -108,7 +108,7 @@ def simulate(home, away, formation="4-4-2", tactic="balanced", rng=None, *, home
     assists = [{p.id: 0 for p in lineups[i] + benches[i]} for i in range(2)]
     clubs = (home, away)
     forms = (home_form or {}, {})
-    work_rates = (WORK_RATE[tactic], 1.)
+    work_rates = (WORK_RATE[tactic], WORK_RATE[away_tactic])
     def lineup_strength(side):
         lineup = lineups[side]
         club = clubs[side]
@@ -155,7 +155,7 @@ def simulate(home, away, formation="4-4-2", tactic="balanced", rng=None, *, home
                 stamina = max(1,min(99,player.skill("stamina",70)))
                 energy[team_side][player.id] = max(25, energy[team_side][player.id] - (1.05-.006*stamina)*work_rates[team_side])
         h = [v*x*y for v,x,y in zip(lineup_strength(0),fm,tm)]
-        a = [v*x for v,x in zip(lineup_strength(1),FORMATIONS[away_formation])]
+        a = [v*x*y for v,x,y in zip(lineup_strength(1),FORMATIONS[away_formation],TACTICS[away_tactic])]
         strength = (h,a)
         possession = max(.25,min(.75,(h[1]+4)/(h[1]+a[1]+4)))
         side = 0 if rng.random() < possession else 1
@@ -217,7 +217,7 @@ def simulate(home, away, formation="4-4-2", tactic="balanced", rng=None, *, home
             taker = actor(rng, lineups[side], "middle")
             text = f"{taker.name} prepares to take a corner for {name}." if taker else f"{name} win a corner."
             events.append({"kind": "corner", "text": text})
-        elif rng.random() < (.15 if tactic == "high_press" and side == 1 else .12):
+        elif rng.random() < (.15 if (tactic,away_tactic)[1-side] == "high_press" else .12):
             foul_side = 1 - side
             stats["fouls"][foul_side] += 1
             foul_name = clubs[foul_side].name
