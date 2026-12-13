@@ -47,7 +47,7 @@ def lineup():
     user = current_user
     user_team = Teams.query.filter_by(id=user.team_id).first()
 
-    if session:
+    if session.get("opp_id") is not None:
         opp_team = Teams.query.filter_by(id=session["opp_id"]).first()
     else:
         return render_template("lineup.html", user_team=user_team, opp_team=None)
@@ -127,7 +127,7 @@ def opp_england():
         opp_id = request.form.get("team_id")
         session["opp_id"] = opp_id
 
-        return redirect(url_for("lineup"))
+        return redirect(url_for("quick_game.lineup"))
 
     else:
         teams = Teams.query.filter_by(league="English Premier League").all()

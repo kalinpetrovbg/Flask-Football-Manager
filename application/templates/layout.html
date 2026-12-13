@@ -30,7 +30,7 @@
                              src="{{ url_for('static', filename='images/icons/head1.png') }}"/>
                     </div>
                     <div class="my-menu"><a href="/profile.html">{{ current_user.username }}</a></div>
-                    <div class="my-menu"><a href="/logout.html">Logout</a></div>
+                    <div class="my-menu"><form method="post" action="{{ url_for('auth.logout') }}" style="display:inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit">Logout</button></form></div>
                 {% endif %}
             </div>
 

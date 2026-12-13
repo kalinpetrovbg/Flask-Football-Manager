@@ -1,13 +1,14 @@
 import random
 
-from flask import Blueprint, render_template, redirect, url_for, request, flash
-from flask_login import current_user
+from flask import Blueprint, render_template, redirect, url_for, request, flash, abort
+from flask_login import current_user, login_required
 from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 
 from application import db
 from application.misc.names import spanish_l_names, spanish_f_names
 from application.misc.oponents import teams_data
-from application.models import Teams, Players, Users
+from application.models import Teams, Players, TeamOwnership
 
 main = Blueprint("main", __name__)
 
@@ -31,26 +32,30 @@ def settings():
     return render_template("settings.html", user_team=user_team)
 
 
-@main.route("/team/<team_id>.html")
+@main.route("/team/<int:team_id>.html")
 def team_page(team_id):
     """Renders a page for each team."""
 
     user = current_user
     user_team = Teams.query.filter_by(id=user.team_id).first()
-    team = Teams.query.filter_by(id=team_id).first()
+    team = db.get_or_404(Teams, team_id)
     players = Players.query.filter_by(team_id=team.id).all()
     return render_template("team.html", team=team, players=players, user_team=user_team)
 
 
 @main.route("/existing.html", methods=["POST", "GET"])
+@login_required
 def existing_teams():
     """Renders Select your team page."""
 
     user = current_user
 
     if request.method == "POST":
-        user_team = request.form.get("team_id")
-        user.team_id = user_team
+        selected_id = request.form.get("team_id", type=int)
+        if selected_id is None:
+            abort(400)
+        selected = db.get_or_404(Teams, selected_id)
+        user.team_id = selected.id
         db.session.commit()
 
         return redirect(url_for("auth.profile"))
@@ -64,31 +69,42 @@ def existing_teams():
 
 
 @main.route("/build-team.html", methods=["GET", "POST"])
+@login_required
 def build_team():
     """Renders build your team page."""
 
     user = current_user
     user_team = Teams.query.filter_by(id=user.team_id).first()
     if request.method == "POST":
-        if not request.form["name"] or not request.form["league"]:
-            flash("Please enter all the fields.", "error")
+        name = request.form.get("name", "").strip()
+        league = request.form.get("league", "").strip()
+        if not name or not league or len(name) > 80 or len(league) > 80:
+            flash("Please enter a valid team name and league.", "error")
         else:
-            team = Teams(name=request.form["name"], league=request.form["league"])
-            db.session.add(team)
-            db.session.commit()
-
-            team_id = team.id
-            user.team_id = team.id
-            db.session.commit()
-
-            return redirect(url_for("main.add_players", team_id=team_id))
+            team = Teams(name=name, league=league)
+            try:
+                db.session.add(team)
+                db.session.flush()
+                db.session.add(TeamOwnership(team_id=team.id, user_id=user.id))
+                user.team_id = team.id
+                db.session.commit()
+            except IntegrityError:
+                db.session.rollback()
+                flash("This team name is already in use.", "error")
+                return render_template("build-team.html", user_team=user_team)
+            return redirect(url_for("main.add_players", team_id=team.id))
 
     return render_template("build-team.html", user_team=user_team)
 
 
-@main.route("/add-players/<team_id>.html", methods=["GET", "POST"])
+@main.route("/add-players/<int:team_id>.html", methods=["GET", "POST"])
+@login_required
 def add_players(team_id):
-    """Renders the page for adding new players to a team."""
+    """Only the recorded owner may change the roster."""
+    team = db.get_or_404(Teams, team_id)
+    ownership = db.session.get(TeamOwnership, team_id)
+    if ownership is None or ownership.user_id != current_user.id:
+        abort(403)
 
     user = current_user
     user_team = Teams.query.filter_by(id=user.team_id).first()
@@ -97,10 +113,10 @@ def add_players(team_id):
         team = Teams.query.filter_by(id=team_id).first()
         players = Players.query.filter_by(team_id=team.id).all()
         player = ""
-        position = request.form["position"]
+        position = request.form.get("position")
 
-        if not position:
-            flash("Please enter all the fields.", "error")
+        if position not in {"GK", "DEF", "MID", "ATT"}:
+            abort(400)
 
         else:
             if position == "GK":
@@ -149,7 +165,7 @@ def add_players(team_id):
             player.overall = round((player.attack + player.middle + player.defence) / 3)
 
             db.session.add(player)
-            db.session.commit()
+            db.session.flush()
 
             total_attack = (
                 db.session.query(func.avg(Players.attack))
@@ -175,15 +191,7 @@ def add_players(team_id):
             db.session.commit()
 
             flash("Your player has been created.")
-            players.append(player)
-
-            return render_template(
-                "add-players.html",
-                team_id=team_id,
-                team=team,
-                players=players,
-                user_team=user_team,
-            )
+            return redirect(url_for("main.add_players", team_id=team_id))
     else:
         team = Teams.query.filter_by(id=team_id).first()
         players = Players.query.filter_by(team_id=team.id).all()
