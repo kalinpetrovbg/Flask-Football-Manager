@@ -30,3 +30,5 @@
 .pm-own-row{background:#edf6ef}.pm-fixture{display:grid;grid-template-columns:1fr minmax(50px,auto) 1fr;gap:12px;padding:10px;border-bottom:1px solid var(--line);align-items:center}.pm-fixture>span:last-child{text-align:right}.pm-fixture>strong{text-align:center;font-variant-numeric:tabular-nums}
 
 .pm-tournament-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.pm-tournament-grid form{margin:0}@media(max-width:720px){.pm-tournament-grid{grid-template-columns:1fr}}
+
+.pm-club-finances-grid{display:grid;grid-template-columns: minmax(0,1fr) minmax(0,1.3fr);gap:24px;align-items:start}.pm-club-finances-grid h3{margin:0 0 10px;font-size:15px}.pm-club-transactions th:last-child,.pm-club-transactions td:last-child{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.pm-club-transactions td:first-child{text-align:left}@media(max-width:720px){.pm-club-finances-grid{grid-template-columns:1fr}}
