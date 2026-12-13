@@ -6,9 +6,10 @@ from flask_login import current_user, login_required
 
 from application import db
 from application.misc.match_engine import Club, FORMATIONS, TACTICS, TACTIC_LABELS, TACTIC_NOTES, MATCH_MINUTES, simulate, public_state
-from application.models import Teams, Users, QuickMatch, Players, LineupPreference
+from application.models import Teams, Users, QuickMatch, Players, LineupPreference, CompetitionSeason
 from application.misc.player_attributes import skills_for_players
-from application.misc.career import home_roster
+from application.misc.career import home_roster, career_for, wages
+from application.misc.competitions import next_opponent
 from application.misc.lineups import requirements, auto_selection, validate_selection, POSITION_LABELS, position_rating
 
 quick_game = Blueprint("quick_game", __name__)
@@ -45,6 +46,7 @@ def choose_opponent():
         if team_id is None or (home and team_id == home.id):
             abort(400)
         team = db.get_or_404(Teams, team_id)
+        session.pop("competition_id",None)
         session["opp_id"] = team.id
         return redirect(url_for("quick_game.lineup"))
     clubs = Teams.query.order_by(Teams.league, Teams.name).all()
@@ -95,6 +97,10 @@ def resolve_selection(team, players, formation):
 def lineup():
     home = selected_team()
     away = opponent()
+    competition = db.session.get(CompetitionSeason,session.get("competition_id")) if session.get("competition_id") else None
+    if not competition or competition.user_id!=current_user.id or not home or competition.team_id!=home.id or competition.finished or competition.pending_match_id or not away or next_opponent(competition)!=away.id:
+        competition=None
+        session.pop("competition_id",None)
     players = home_roster(current_user.id,home)
     saved = preference(home)
     formation = request.args.get("formation", saved.formation if saved else "4-4-2")
@@ -117,7 +123,7 @@ def lineup():
     return render_template("lineup.html", user_team=home, opp_team=away, formations=FORMATIONS, tactics=TACTICS,
                            formation=formation, tactic=tactic, tactic_labels=TACTIC_LABELS, tactic_notes=TACTIC_NOTES, groups=groups, required=requirements(formation),
                            starter_ids=starter_ids, bench_ids=bench_ids, ready=ready,
-                           bench_target=min(7, max(0, sum(len(g[2]) for g in groups)-11)), position_rating=position_rating)
+                           bench_target=min(7, max(0, sum(len(g[2]) for g in groups)-11)), position_rating=position_rating, competition=competition)
 
 
 @quick_game.post("/lineup/save")
@@ -175,6 +181,12 @@ def start_match():
     if not home or not away or home.id == away.id:
         flash("Choose two different teams before kick-off.", "error")
         return redirect(url_for("quick_game.lineup"))
+    competition=None
+    if request.form.get("competition_id"):
+        competition_id=request.form.get("competition_id",type=int)
+        competition=CompetitionSeason.query.filter_by(id=competition_id,user_id=current_user.id).first_or_404()
+        if competition.team_id!=home.id or competition.finished or competition.pending_match_id or next_opponent(competition)!=away.id or not career_for(current_user.id,home.id):
+            abort(409)
     home_players, away_players = home_roster(current_user.id,home), roster(away)
     try:
         starters, bench = resolve_selection(home, home_players, formation)
@@ -225,7 +237,13 @@ def start_match():
                        home=snapshot(home, h, home_xi, [home_by_id[p.id] for p in bench], formation),
                        away=snapshot(away, a, away_xi, [away_by_id[p.id] for p in away_bench], away_formation),
                        formation=formation, tactic=tactic, frames=frames)
+    if competition:
+        match.home={**match.home,"competition_id":competition.id,"competition_kind":competition.kind,"wage_bill":sum(wages(p) for p in home_players)}
     db.session.add(match)
+    db.session.flush()
+    if competition:
+        competition.pending_match_id=match.id
+        session.pop("competition_id",None)
     db.session.commit()
     return redirect(url_for("quick_game.match_page", match_id=match.id))
 

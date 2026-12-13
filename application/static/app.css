@@ -26,3 +26,5 @@
 .pm-fitness{display:grid;grid-template-columns:1fr auto auto;gap:12px;padding:8px 0;color:var(--muted);font-size:13px;border-bottom:1px solid var(--line)}.pm-fitness strong{color:var(--green)}.pm-match-events li[data-kind=red_card]{background:#fde8e8;color:#a4342c}.pm-match-events li[data-kind=injury]{color:#a4342c}.pm-match-events li[data-kind=substitution]{color:var(--blue)}
 
 .pm-career-money{font-size:clamp(24px,4vw,36px);font-weight:800;color:var(--green);font-variant-numeric:tabular-nums}.pm-positive{color:var(--green)}.pm-negative{color:#a4342c}.pm-squad-scroll form{margin:0}.pm-squad-scroll button:disabled{opacity:.5;cursor:not-allowed}
+
+.pm-own-row{background:#edf6ef}.pm-fixture{display:grid;grid-template-columns:1fr minmax(50px,auto) 1fr;gap:12px;padding:10px;border-bottom:1px solid var(--line);align-items:center}.pm-fixture>span:last-child{text-align:right}.pm-fixture>strong{text-align:center;font-variant-numeric:tabular-nums}

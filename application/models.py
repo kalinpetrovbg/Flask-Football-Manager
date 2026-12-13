@@ -114,6 +114,18 @@ class QuickMatch(db.Model):
     frames = db.Column(db.JSON, nullable=False)
 
 
+class CompetitionSeason(db.Model):
+    """Private league or knockout season with one pending competitive fixture."""
+    __tablename__ = "fm_competition_seasons"
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey(Users.id, ondelete="CASCADE"), nullable=False, index=True)
+    team_id = db.Column(db.Integer, db.ForeignKey(Teams.id), nullable=False)
+    kind = db.Column(db.String(12), nullable=False)
+    data = db.Column(db.JSON, nullable=False)
+    pending_match_id = db.Column(db.Integer, db.ForeignKey(QuickMatch.id), nullable=True)
+    finished = db.Column(db.Boolean, nullable=False, default=False)
+
+
 class AnonymousUser(AnonymousUserMixin):
     """For non logged users."""
 

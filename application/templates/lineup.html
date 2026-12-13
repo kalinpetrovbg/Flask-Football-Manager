@@ -4,6 +4,7 @@
 <section class="pm-panel"><div class="pm-versus">
 {% for team,label,link in [(user_team,'Your team','/select-team.html'),(opp_team,'Opponent','/choose-opponent.html')] %}<div><small>{{ label }}</small>{% if team %}{% if team.logo and team.logo != 'no-logo' %}<img src="{{ url_for('static', filename='images/clubs/' ~ team.logo ~ '.png') }}" alt="" width="60" height="60">{% else %}<span class="pm-crest">FC</span>{% endif %}<strong>{{ team.name }}</strong>{% else %}<strong>Not selected</strong>{% endif %}<a href="{{ link }}">Choose team →</a></div>{% if loop.first %}<b>VS</b>{% endif %}{% endfor %}</div>
 </section>
+{% if competition %}<section class="pm-panel"><strong>{{ competition.kind|capitalize }} · Round {{ competition.data.round+1 }}</strong> · Competitive fixture <a href="{{ url_for('play_cup.detail',season_id=competition.id) }}">View competition</a></section>{% endif %}
 {% if user_team %}
 <section class="pm-panel pm-lineup-settings">
 <form method="get" action="{{ url_for('quick_game.lineup') }}" class="pm-tactic-form pm-formation-form">
@@ -13,7 +14,7 @@
 <p class="pm-match-note">{{ tactic_notes[tactic] }} Choose your formation first. Your saved lineup is private to your account.</p>
 </section>
 <form method="post" id="lineup-selection" class="pm-lineup-form" data-bench-target="{{ bench_target }}">
-<input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="selection_mode" value="manual"><input type="hidden" name="team_id" value="{{ user_team.id }}"><input type="hidden" name="formation" value="{{ formation }}"><input type="hidden" name="tactic" value="{{ tactic }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% if competition %}<input type="hidden" name="competition_id" value="{{ competition.id }}">{% endif %}<input type="hidden" name="selection_mode" value="manual"><input type="hidden" name="team_id" value="{{ user_team.id }}"><input type="hidden" name="formation" value="{{ formation }}"><input type="hidden" name="tactic" value="{{ tactic }}">
 <section class="pm-panel pm-lineup-summary"><div><h2>Starting XI</h2><p id="lineup-count" role="status">{{ starter_ids|length }}/11 starters · {{ bench_ids|length }}/{{ bench_target }} reserves</p></div><a class="pm-button pm-secondary" href="{{ url_for('quick_game.lineup', formation=formation, tactic=tactic, auto=1) }}">Auto select</a></section>
 {% for pos,label,players in groups %}<section class="pm-panel pm-lineup-group" data-position="{{ pos }}" data-required="{{ required[pos] }}">
 <div class="pm-section-heading"><h2>{{ label }}</h2><span class="pm-position-count">{{ players|selectattr('id','in',starter_ids)|list|length }}/{{ required[pos] }} starters</span></div>
