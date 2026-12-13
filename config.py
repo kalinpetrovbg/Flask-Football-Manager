@@ -16,6 +16,7 @@ class Config:
         "SQLALCHEMY_DATABASE_URI",
         "sqlite:///" + path.join(basedir, "db.sqlite3"),
     )
+    AUTO_INIT_DB = environ.get("AUTO_INIT_DB", "1") == "1"
     SQLALCHEMY_ECHO = False
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     SESSION_COOKIE_HTTPONLY = True

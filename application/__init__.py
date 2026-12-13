@@ -1,10 +1,10 @@
 """Create and configure the application."""
 from pathlib import Path
 
+import click
 from flask import Flask
 from flask_login import LoginManager
 from flask_sqlalchemy import SQLAlchemy
-from sqlalchemy import inspect
 
 db = SQLAlchemy()
 login_manager = LoginManager()
@@ -34,10 +34,28 @@ def create_app(test_config=None):
     for blueprint in (auth, main, create_team, multiplayer, play_cup, quick_game):
         app.register_blueprint(blueprint)
 
-    with app.app_context():
-        if not inspect(db.engine).has_table("fm_teams"):
-            db.create_all()
+    def initialize_database():
+        db.create_all()
+        from application.models import Teams
+        if not db.session.query(Teams.id).first():
             create_sample()
             update_teams()
+
+    @app.cli.command("init-db")
+    def init_db_command():
+        """Initialize a fresh database and seed sample teams."""
+        initialize_database()
+        click.echo("Database initialized.")
+
+    @app.get("/healthz")
+    def healthz():
+        """Lightweight database connectivity check."""
+        from sqlalchemy import text
+        db.session.execute(text("SELECT 1"))
+        return {"status": "ok"}
+
+    if app.config["AUTO_INIT_DB"]:
+        with app.app_context():
+            initialize_database()
 
     return app
