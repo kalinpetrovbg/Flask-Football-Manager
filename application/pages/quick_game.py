@@ -5,7 +5,7 @@ from flask import Blueprint, render_template, session, url_for, redirect, reques
 from flask_login import current_user, login_required
 
 from application import db
-from application.misc.match_engine import Club, FORMATIONS, TACTICS, MATCH_MINUTES, simulate, public_state
+from application.misc.match_engine import Club, FORMATIONS, TACTICS, TACTIC_LABELS, TACTIC_NOTES, MATCH_MINUTES, simulate, public_state
 from application.models import Teams, Users, QuickMatch, Players, LineupPreference
 from application.misc.player_attributes import skills_for_players
 from application.misc.lineups import requirements, auto_selection, validate_selection, POSITION_LABELS, position_rating
@@ -114,7 +114,7 @@ def lineup():
     except ValueError:
         ready = False
     return render_template("lineup.html", user_team=home, opp_team=away, formations=FORMATIONS, tactics=TACTICS,
-                           formation=formation, tactic=tactic, groups=groups, required=requirements(formation),
+                           formation=formation, tactic=tactic, tactic_labels=TACTIC_LABELS, tactic_notes=TACTIC_NOTES, groups=groups, required=requirements(formation),
                            starter_ids=starter_ids, bench_ids=bench_ids, ready=ready,
                            bench_target=min(7, max(0, sum(len(g[2]) for g in groups)-11)), position_rating=position_rating)
 
@@ -197,13 +197,26 @@ def start_match():
     away_by_id = {p.id: p for p in a.players}
     home_xi = tuple(home_by_id[p.id] for p in starters)
     away_xi = tuple(away_by_id[p.id] for p in away_starters)
-    frames = simulate(h, a, formation, tactic, home_lineup=home_xi, away_lineup=away_xi, away_formation=away_formation)
+    # Form is private to the manager and derived only from completed home matches.
+    recent = QuickMatch.query.filter_by(user_id=current_user.id).filter(
+        QuickMatch.started_at <= time.time()-MATCH_MINUTES).order_by(QuickMatch.id.desc()).limit(10).all()
+    form_samples = {}
+    for previous in recent:
+        if previous.home.get("team_id") != home.id:
+            continue
+        for rating in previous.frames[-1].get("ratings", [[],[]])[0]:
+            if rating.get("id") is not None:
+                form_samples.setdefault(rating["id"], []).append(rating["rating"])
+    home_form = {i: max(.90,min(1.10,1+(sum(v)/len(v)-6)*.035)) for i,v in form_samples.items()}
+    frames = simulate(h, a, formation, tactic, home_lineup=home_xi, away_lineup=away_xi, away_formation=away_formation,
+                      home_bench=tuple(home_by_id[p.id] for p in bench),
+                      away_bench=tuple(away_by_id[p.id] for p in away_bench), home_form=home_form)
     save_preference(home, formation, tactic, starters, bench)
 
     def snapshot(team, club, xi, reserves, shape):
         def entry(p):
             return {"id": p.id, "name": p.name, "position": p.position}
-        return {"name": club.name, "logo": team.logo, "estimated": club.estimated,
+        return {"team_id": team.id, "name": club.name, "logo": team.logo, "estimated": club.estimated,
                 "formation": shape, "starters": [entry(p) for p in xi],
                 "bench": [entry(p) for p in reserves]}
 

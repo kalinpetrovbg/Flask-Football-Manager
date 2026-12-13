@@ -10,6 +10,8 @@
         byId("match-status").textContent = state.finished ? "Full-time" : (state.minute === 45 ? "Half-time" : "Live match");
         byId("match-score").textContent = state.score.join(" : ");
         byId("match-progress").value = state.minute;
+        byId("fitness-home").textContent = state.fitness[0] + "%";
+        byId("fitness-away").textContent = state.fitness[1] + "%";
         byId("match-replay").hidden = !state.finished;
         for (const event of state.events.slice(eventCount)) {
             const row = document.createElement("li");
@@ -35,7 +37,7 @@
             for (const table of document.querySelectorAll("[data-ratings]")) {
                 table.replaceChildren(...state.ratings[Number(table.dataset.ratings)].map(p => {
                     const tr = document.createElement("tr");
-                    for (const val of [p.name + " (" + p.position + ")", p.rating.toFixed(1), p.goals, p.assists]) {
+                    for (const val of [p.name + " (" + p.position + ")", p.rating.toFixed(1), p.goals, p.assists, p.minutes ?? "–", p.fitness === undefined ? "–" : p.fitness + "%"]) {
                         const td = document.createElement("td");
                         td.textContent = val;
                         tr.append(td);

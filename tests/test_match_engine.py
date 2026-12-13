@@ -51,3 +51,34 @@ def test_legacy_match_without_ratings_or_scorers():
             event.pop("side", None)
     state = public_state(frames, 90)
     assert state["finished"] and state["ratings"] == [] and state["scorers"] == []
+
+
+def test_fatigue_and_substitution_limits():
+    from application.misc.match_engine import Player, MAX_SUBSTITUTIONS
+    positions = ["GK"]*2+["DEF"]*6+["MID"]*6+["ATT"]*4
+    squad = tuple(Player(i,f"P{i}",pos,65,65,65,{"stamina":20}) for i,pos in enumerate(positions,1))
+    home = Club("Home",65,65,65,players=squad)
+    away = Club("Away",65,65,65,players=squad)
+    from application.misc.match_engine import select_eleven
+    xi = select_eleven(home,"4-4-2")
+    bench = tuple(p for p in squad if p not in xi)
+    frames = simulate(home,away,tactic="high_press",rng=random.Random(44),home_lineup=xi,home_bench=bench,away_lineup=xi,away_bench=bench)
+    result = public_state(frames,90)
+    assert result["fitness"][0] < 100
+    assert 0 < result["stats"]["substitutions"][0] <= MAX_SUBSTITUTIONS
+    assert len(result["ratings"][0]) == 11+result["stats"]["substitutions"][0]
+    active = {p.id for p in xi}
+    used = set()
+    for event in result["events"]:
+        if event.get("side") != 0:
+            continue
+        if event["kind"] == "substitution":
+            assert event["out_id"] in active and event["in_id"] not in active|used
+            active.remove(event["out_id"])
+            active.add(event["in_id"])
+            used.add(event["in_id"])
+        elif event["kind"] == "red_card":
+            active.discard(event["player_id"])
+        elif event["kind"] == "goal":
+            assert event["player_id"] in active
+    assert sum(p["minutes"] for p in result["ratings"][0]) <= 990
