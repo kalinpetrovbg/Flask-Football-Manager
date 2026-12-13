@@ -5,6 +5,7 @@ import click
 from flask import Flask
 from flask_login import LoginManager
 from flask_wtf.csrf import CSRFProtect
+from sqlalchemy import inspect
 from werkzeug.middleware.proxy_fix import ProxyFix
 from flask_sqlalchemy import SQLAlchemy
 
@@ -68,6 +69,8 @@ def create_app(test_config=None):
     # The current deployment runs a single Gunicorn worker.
     from application.models import TeamOwnership
     with app.app_context():
-        TeamOwnership.__table__.create(bind=db.engine, checkfirst=True)
+        schema = inspect(db.engine)
+        if schema.has_table('fm_users') and schema.has_table('fm_teams'):
+            TeamOwnership.__table__.create(bind=db.engine, checkfirst=True)
 
     return app
