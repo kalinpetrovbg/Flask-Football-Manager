@@ -11,7 +11,10 @@ auth = Blueprint("auth", __name__)
 @login_manager.user_loader
 def load_user(user_id):
     """Get user function."""
-    return Users.get(user_id)
+    try:
+        return db.session.get(Users, int(user_id))
+    except (TypeError, ValueError):
+        return None
 
 
 @auth.route("/login.html", methods=["GET", "POST"])
@@ -19,13 +22,13 @@ def login():
     """Renders Login page."""
 
     if request.method == "POST":
-        username = request.form.get("username")
+        username = request.form.get("username", "").strip()
         password = request.form.get("password")
         remember = True if request.form.get("remember") else False
 
         user = Users.query.filter_by(username=username).first()
 
-        if not user or not check_password_hash(user.password, password):
+        if not user or not password or not user.password or not check_password_hash(user.password, password):
             flash("Please check your login details and try again.")
             return render_template("login.html")
 
@@ -53,6 +56,10 @@ def signup():
         username = request.form.get("username")
         password = request.form.get("password")
 
+        if not username or not password:
+            flash("Username and password are required.")
+            return redirect(url_for("auth.signup"))
+
         existing_user = Users.query.filter_by(username=username).first()
 
         if existing_user:
@@ -61,7 +68,7 @@ def signup():
 
         user = Users()
         user.username = username
-        user.password = generate_password_hash(password, method="sha256")
+        user.password = generate_password_hash(password, method="pbkdf2:sha256")
 
         db.session.add(user)
         db.session.commit()
@@ -77,7 +84,7 @@ def profile():
 
     user = current_user
     if not current_user.is_authenticated:
-        return redirect(url_for("nologin"))
+        return redirect(url_for("auth.nologin"))
 
     user_team = Teams.query.filter_by(id=user.team_id).first()
 
