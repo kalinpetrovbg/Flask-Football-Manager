@@ -69,6 +69,7 @@
     <div class="adding-players">
         <div class="form-add-gk">
             <form action="{{ request.path }}" method="POST">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
                 <div class="hidden">
                     <label>Team ID</label><br>
@@ -85,6 +86,7 @@
 
         <div class="form-add-gk">
             <form action="{{ request.path }}" method="POST">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
                 <div class="hidden">
                     <label>Team ID</label><br>
@@ -101,6 +103,7 @@
 
         <div class="form-add-mid">
             <form action="{{ request.path }}" method="POST">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
                 <div class="hidden">
                     <label>Team ID</label><br>
@@ -117,6 +120,7 @@
 
         <div class="form-add-att">
             <form action="{{ request.path }}" method="POST">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
                 <div class="hidden">
                     <label>Team ID</label><br>

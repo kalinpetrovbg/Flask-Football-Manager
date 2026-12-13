@@ -12,8 +12,6 @@ class Users(db.Model, UserMixin):
     username = db.Column(db.String, unique=True)
     password = db.Column(db.String)
 
-    # Todo hash the password with werkzeug.security
-
     team_id = db.Column(db.Integer, default=None)
 
     def __repr__(self):
@@ -35,6 +33,14 @@ class Teams(db.Model):
 
     def __repr__(self):
         return str(self.name)
+
+
+class TeamOwnership(db.Model):
+    """Ownership is independent of the team selected for a match."""
+
+    __tablename__ = "fm_team_ownership"
+    team_id = db.Column(db.Integer, db.ForeignKey(Teams.id), primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey(Users.id), nullable=False, index=True)
 
 
 class Players(db.Model):

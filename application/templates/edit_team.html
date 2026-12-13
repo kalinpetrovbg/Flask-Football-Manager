@@ -33,6 +33,7 @@
 
     <div class="form-add">
         <form action="{{ request.path }}" method="post">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
             <label>First name</label><br>
             <input type="text" name="first_name" placeholder="First name"/><br>

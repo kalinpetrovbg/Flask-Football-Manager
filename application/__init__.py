@@ -4,6 +4,9 @@ from pathlib import Path
 import click
 from flask import Flask
 from flask_login import LoginManager
+from flask_wtf.csrf import CSRFProtect
+from sqlalchemy import inspect
+from werkzeug.middleware.proxy_fix import ProxyFix
 from flask_sqlalchemy import SQLAlchemy
 
 db = SQLAlchemy()
@@ -19,6 +22,9 @@ def create_app(test_config=None):
         app.config.update(test_config)
 
     Path(app.instance_path).mkdir(parents=True, exist_ok=True)
+    if app.config['TRUST_LOCAL_PROXY']:
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1)
+    CSRFProtect(app)
     db.init_app(app)
     login_manager.init_app(app)
 
@@ -57,5 +63,14 @@ def create_app(test_config=None):
     if app.config["AUTO_INIT_DB"]:
         with app.app_context():
             initialize_database()
+
+    # Additive bootstrap migration: existing teams are deliberately not assigned
+    # to users based on the old, freely selectable team_id field.
+    # The current deployment runs a single Gunicorn worker.
+    from application.models import TeamOwnership
+    with app.app_context():
+        schema = inspect(db.engine)
+        if schema.has_table('fm_users') and schema.has_table('fm_teams'):
+            TeamOwnership.__table__.create(bind=db.engine, checkfirst=True)
 
     return app

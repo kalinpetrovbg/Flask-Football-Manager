@@ -1,96 +1,45 @@
 <!doctype html>
-<html>
-
+<html lang="en">
 <head>
-    {% block head %}
-        <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
-        <title>{% block title %}Python Manager{% endblock %}</title>
-    {% endblock %}
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b1220">
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='app.css', v='030') }}">
+<title>{% block title %}Python Manager{% endblock %}</title>
+{% endblock %}
 </head>
-
 <body>
-<header>
-    <div class="top-panel">
-        <div class="logo">
-            <a href="/">
-                <img width="165" alt="PythonManager" src="{{ url_for('static', filename='images/pythonmanager-logo.webp') }}"/>
-            </a>
-        </div>
-
-        <div class="top-navigation">
-            <div class="top-links">
-                {% if not current_user.is_authenticated %}
-                    <div class="my-menu"><a href="/login.html">Login</a></div>
-                    <div class="my-menu"><a href="/signup.html">Signup</a></div>
-                {% endif %}
-
-                {% if current_user.is_authenticated %}
-                    <div class="my-menu-img">
-                        <img alt="head-icon" width="15px"
-                             src="{{ url_for('static', filename='images/icons/head1.png') }}"/>
-                    </div>
-                    <div class="my-menu"><a href="/profile.html">{{ current_user.username }}</a></div>
-                    <div class="my-menu"><a href="/logout.html">Logout</a></div>
-                {% endif %}
-            </div>
-
-            {% if user_team %}
-            <div class="your-team">
-                Your team: <a href="/team/{{ user_team.id }}.html">{{ user_team }}</a>
-            </div>
-            {% else %}
-            <div class="your-team">
-                You don't have a team yet
-            </div>
-            {% endif %}
-        </div>
-    </div>
-
-    <div class="menu">
-        <div><a href="/">Home</a></div>
-        <div><a href="/quick-game.html">Quick Game</a></div>
-        <div><a href="/cup.html">Play Cup</a></div>
-        <div><a href="/build-team.html">Create Team</a></div>
-        <div><a href="/multiplayer.html">Multiplayer</a></div>
-    </div>
-</header>
-
-<main>
-    <nav>
-        <div class="flex-nav">
-            <div class="nav-title">Quick Game</div>
-            <ul>
-                <li><a href="/select-team.html">Select a Team</a></li>
-                <li><a href="/choose-opponent.html">Choose Opponent</a></li>
-                <li><a href="/lineup.html">Set Lineup</a></li>
-                <li><a href="/play.html">Play</a></li>
-            </ul>
-        </div>
-
-        <div class="flex-nav">
-            <div class="nav-title">Play Cup</div>
-            <ul>
-                <li><a href="/">Select Cup</a></li>
-                <li><a href="/">Set Lineup</a></li>
-                <li><a href="/">Play</a></li>
-                <li><a href="/">Settings</a></li>
-            </ul>
-        </div>
-    </nav>
-
-    <article>
-        <div class="content">
-            {% block content %}
-            {% endblock %}
-        </div>
-    </article>
-</main>
-
-<footer>
-    {% block footer %}
-        &copy; Copyright 2022 by Kalin Petrov.
-    {% endblock %}
-</footer>
-
-</body>
-</html>
+<a class="skip-link" href="#main-content">Skip to content</a>
+<header class="pm-header"><div class="pm-header-inner">
+<a class="pm-brand" href="/" aria-label="PythonManager home"><span class="pm-mark" aria-hidden="true">PM</span><span>Python<span class="brand-accent">Manager</span><small>FOOTBALL CLUB SIMULATOR</small></span></a>
+<div class="pm-account">
+{% if current_user.is_authenticated %}
+<a class="pm-button pm-ghost" href="/profile.html">{{ current_user.username }}</a>
+<form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="pm-button pm-ghost" type="submit">Log out</button></form>
+{% else %}
+<a class="pm-button pm-ghost" href="/login.html">Log in</a><a class="pm-button pm-primary" href="/signup.html">Join the game</a>
+{% endif %}
+</div></div></header>
+<div class="pm-shell">
+<aside class="pm-sidebar">
+<nav class="pm-nav" aria-label="Main navigation">
+<p class="pm-nav-label">MANAGER</p>
+{% for href,label,symbol in [('/', 'Overview','⌂'),('/quick-game.html','Quick match','↗'),('/build-team.html','Build a club','+'),('/existing.html','Club selection','◈'),('/profile.html','My profile','◎')] %}
+<a href="{{ href }}" {% if request.path == href %}aria-current="page"{% endif %}><span aria-hidden="true">{{ symbol }}</span>{{ label }}</a>
+{% endfor %}
+<p class="pm-nav-label">COMPETITIONS</p>
+<a href="/cup.html"><span aria-hidden="true">◇</span>Cups</a><a href="/multiplayer.html"><span aria-hidden="true">⇄</span>Multiplayer</a>
+<p class="pm-nav-label">MATCH PREPARATION</p>
+{% for href,label in [('/select-team.html','Select team'),('/choose-opponent.html','Choose opponent'),('/lineup.html','Lineup'),('/play.html','Play match'),('/settings.html','Settings')] %}
+<a href="{{ href }}" {% if request.path == href %}aria-current="page"{% endif %}>{{ label }}</a>
+{% endfor %}
+</nav>
+<div class="pm-club-card"><span class="pm-nav-label">YOUR CLUB</span>
+{% if user_team %}<a href="/team/{{ user_team.id }}.html">{{ user_team.name }}</a><small>{{ user_team.league }}</small>
+{% else %}<strong>No club selected</strong><a href="/select-team.html">Choose a club →</a>{% endif %}</div>
+</aside>
+<main id="main-content" class="pm-main"><article class="pm-article"><div class="content">{% block content %}{% endblock %}</div></article></main>
+</div>
+<footer class="pm-footer">{% block footer %}<span>© 2026 PythonManager · Kalin Petrov</span><span>Independent football simulator · Early access</span>{% endblock %}</footer>
+</body></html>
