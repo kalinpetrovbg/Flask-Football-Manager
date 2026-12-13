@@ -3,7 +3,7 @@
 The server creates a fixed timeline once. Only elapsed minutes are released.
 Ratings are preliminary: clubs without roster data use neutral estimates.
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import random
 
 MATCH_MINUTES = 90
@@ -21,10 +21,15 @@ class Player:
     middle: int
     defence: int
 
+    skills: dict = field(default_factory=dict)
+
+    def skill(self, name, fallback):
+        return self.skills.get(name, fallback)
+
     @classmethod
-    def from_record(cls, p):
+    def from_record(cls, p, skills=None):
         return cls(p.id, " ".join(x for x in (p.first_name, p.last_name) if x) or "Unnamed player",
-                   p.position, p.attack or 0, p.middle or 0, p.defence or 0)
+                   p.position, p.attack or 0, p.middle or 0, p.defence or 0, skills or {})
 
 
 @dataclass(frozen=True)
@@ -37,8 +42,8 @@ class Club:
     players: tuple = ()
 
     @classmethod
-    def from_team(cls, team, records=()):
-        players = tuple(Player.from_record(p) for p in records)
+    def from_team(cls, team, records=(), skills=None):
+        players = tuple(Player.from_record(p, (skills or {}).get(p.id)) for p in records)
         values = (team.attack, team.middle, team.defence)
         estimated = not any(values) or len(players) < 11
         if players:
@@ -60,17 +65,21 @@ def actor(rng, lineup, skill, exclude=None, position=None):
     pool = [p for p in lineup if p != exclude and (position is None or p.position == position)]
     if not pool:
         return None
-    return rng.choices(pool, weights=[max(1, getattr(p, skill)) for p in pool], k=1)[0]
+    return rng.choices(pool, weights=[max(1, p.skill({'attack':'finishing','middle':'passing','defence':'tackling'}.get(skill, skill), getattr(p, skill))) for p in pool], k=1)[0]
 
 
 def simulate(home, away, formation="4-4-2", tactic="balanced", rng=None):
     rng = rng or random.Random()
     fm, tm = FORMATIONS[formation], TACTICS[tactic]
-    h = [v * x * y for v, x, y in zip((home.attack, home.middle, home.defence), fm, tm)]
-    a = [away.attack, away.middle, away.defence]
+    lineups = (select_eleven(home, formation), select_eleven(away, '4-4-2'))
+    def lineup_strength(club, lineup):
+        if not lineup:
+            return (club.attack, club.middle, club.defence)
+        return tuple(max(1, sum(getattr(p, k) for p in lineup)/len(lineup)) for k in ("attack", "middle", "defence"))
+    h = [v*x*y for v,x,y in zip(lineup_strength(home,lineups[0]),fm,tm)]
+    a = lineup_strength(away,lineups[1])
     clubs = (home, away)
     strength = (h, a)
-    lineups = (select_eleven(home, formation), select_eleven(away, '4-4-2'))
     ratings = [{p.id: 6.0 for p in lineup} for lineup in lineups]
     goals = [{p.id: 0 for p in lineup} for lineup in lineups]
     assists = [{p.id: 0 for p in lineup} for lineup in lineups]
@@ -90,8 +99,8 @@ def simulate(home, away, formation="4-4-2", tactic="balanced", rng=None):
             shooter = actor(rng, lineups[side], 'attack')
             creator = actor(rng, lineups[side], 'middle', exclude=shooter)
             keeper = actor(rng, lineups[1-side], 'defence', position='GK')
-            finishing = attack if shooter is None else .55*attack + .45*shooter.attack
-            saving = defence if keeper is None else .75*defence + .25*keeper.defence
+            finishing = attack if shooter is None else .55*attack + .45*shooter.skill('finishing', shooter.attack)
+            saving = defence if keeper is None else .75*defence + .25*keeper.skill('reflexes', keeper.defence)
             on_target = rng.random() < max(.20, min(.72, .45 * (finishing + 25) / (saving + 25)))
             if on_target:
                 stats["shots_on_target"][side] += 1

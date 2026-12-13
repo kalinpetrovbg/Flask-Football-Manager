@@ -44,7 +44,7 @@ def login(client, username):
 
 def test_seeded_database(app):
     with app.app_context():
-        assert Teams.query.count() == 7
+        assert Teams.query.count() == 11
 
 
 def test_signup_login_and_logout(client):
@@ -99,7 +99,7 @@ def test_redesigned_pages(client):
     assert b"pythonmanager-logo.webp" in home.data
     assert b"Manchester United" in home.data
     assert b"Available clubs" in home.data
-    assert b"v0.4.1" in home.data
+    assert b"v0.4.2" in home.data
     assert b"app.css" in home.data
     assert client.get("/static/app.css").status_code == 200
     for path in ("/login.html", "/signup.html"):
@@ -151,7 +151,7 @@ def test_squad_navigation(client, app):
     assert client.get("/squad.html").location.endswith("/select-team.html")
     with app.app_context():
         team_id = Teams.query.filter_by(name="Barcelona").one().id
-        assert Players.query.filter_by(team_id=team_id).count() == 11
+        assert Players.query.filter_by(team_id=team_id).count() == 18
     assert post(client, "/existing.html", {"team_id": str(team_id)}).status_code == 302
     page = client.get("/squad.html", follow_redirects=True)
     assert page.status_code == 200
