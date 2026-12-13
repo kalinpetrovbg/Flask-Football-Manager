@@ -7,7 +7,7 @@
 <div class="main-content">
     <div class="new-team team">
         <div class="new-logo">
-            <img src="/static/images/clubs/{{ team.logo }}.png" width="90px" alt="team logo">
+            {% if team.logo and team.logo != "no-logo" %}<img src="/static/images/clubs/{{ team.logo }}.png" width="90" alt="">{% else %}<span class="pm-crest">FC</span>{% endif %}
         </div>
         <div class="new-text">
             <div class="new-name">{{ team.name }}</div>
@@ -39,7 +39,7 @@
         {% if not players %}
         <tbody>
         <tr>
-            <td colspan="5">
+            <td colspan="6">
                 <p class="no-players">There are no players in this team.</p>
             </td>
         </tr>
@@ -60,11 +60,11 @@
         {% endif %}
     </table>
 
-    <p class="add-players">
+    {% if can_edit %}<p class="add-players">
         <a href="/add-players/{{ team.id }}.html" target="_parent">
             <button>Add players</button>
         </a>
-    </p>
+    </p>{% endif %}
 </div>
 
 {% endblock %}
