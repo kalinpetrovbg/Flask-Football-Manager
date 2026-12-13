@@ -99,7 +99,7 @@ def test_redesigned_pages(client):
     assert b"pythonmanager-logo.webp" in home.data
     assert b"Manchester United" in home.data
     assert b"Available clubs" in home.data
-    assert b"v0.7.0" in home.data
+    assert b"v0.8.0" in home.data
     assert b"app.css" in home.data
     assert client.get("/static/app.css").status_code == 200
     for path in ("/login.html", "/signup.html"):
@@ -246,3 +246,39 @@ def test_private_career_transfer_and_ledger(client,app):
     with app.app_context():
         c1=db.session.get(ManagedClub,(u1,team))
         assert len(c1.player_ids)==18 and c1.balance==START_BUDGET-price+price*60//100
+
+
+def test_competitive_round_pays_once(client,app,monkeypatch):
+    from importlib import import_module
+    from application.models import CompetitionSeason,ClubTransaction,ManagedClub
+    clock=[4000.]
+    fake=type("Clock",(),{"time":staticmethod(lambda:clock[0])})
+    monkeypatch.setattr(import_module("application.pages.quick_game"),"time",fake)
+    monkeypatch.setattr(import_module("application.pages.play_cup"),"time",fake)
+    uid=login(client,"league-manager")
+    with app.app_context():
+        team=Teams.query.filter_by(name="Barcelona").one().id
+    post(client,"/existing.html",{"team_id":str(team)})
+    response=post(client,"/competitions/start",{"kind":"league"},token_path="/competitions")
+    path=response.location
+    sid=int(path.rsplit("/",1)[1])
+    assert client.get(path).status_code==200
+    assert post(client,path+"/prepare",{},token_path=path).status_code==302
+    response=post(client,"/matches/start",{"formation":"4-4-2","competition_id":str(sid)},token_path="/lineup.html")
+    match_path=response.location
+    assert match_path.startswith("/matches/")
+    assert post(client,path+"/complete",{},token_path=path).location==match_path
+    with app.app_context():
+        assert ClubTransaction.query.filter_by(user_id=uid).count()==1
+    clock[0]+=90
+    assert post(client,path+"/complete",{},token_path=path).status_code==302
+    assert post(client,path+"/complete",{},token_path=path).status_code==302
+    with app.app_context():
+        season=db.session.get(CompetitionSeason,sid)
+        assert season.data["round"]==1 and len(season.data["results"])==5
+        assert season.pending_match_id is None
+        assert ClubTransaction.query.filter_by(user_id=uid).count()==3
+    assert b"League table" in client.get(path).data
+    other=app.test_client()
+    login(other,"league-other")
+    assert other.get(path).status_code==404

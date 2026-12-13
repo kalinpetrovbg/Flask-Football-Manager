@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#193e70">
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='app.css', v='070') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='app.css', v='080') }}">
 <title>{% block title %}Python Manager{% endblock %}</title>
 {% endblock %}
 </head>
@@ -19,7 +19,7 @@
 {% else %}<a class="pm-button pm-ghost" href="/login.html">Log in</a><a class="pm-button pm-primary" href="/signup.html">Sign up</a>{% endif %}
 </div></div>
 <div class="pm-nav-wrap"><nav class="pm-nav" aria-label="Main navigation">
-{% for href,label in [('/', 'Home'),('/profile.html','My club'),('/squad.html','Squad'),('/lineup.html','Lineup'),('/career','Career'),('/transfers','Transfers'),('/select-team.html','Teams'),('/quick-game.html','Quick match'),('/matches','History'),('/cup.html','Cups'),('/multiplayer.html','Multiplayer')] %}
+{% for href,label in [('/', 'Home'),('/profile.html','My club'),('/squad.html','Squad'),('/lineup.html','Lineup'),('/career','Career'),('/transfers','Transfers'),('/select-team.html','Teams'),('/quick-game.html','Quick match'),('/matches','History'),('/competitions','Competitions'),('/multiplayer.html','Multiplayer')] %}
 <a href="{{ href }}" {% if request.path == href or (href == '/squad.html' and (request.path.startswith('/team/') or request.path.startswith('/player/'))) or (href == '/select-team.html' and request.path in ['/existing.html','/build-team.html']) or (href == '/quick-game.html' and request.path in ['/choose-opponent.html','/play.html']) %}aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
 </nav></div></header>
 <main id="main-content" class="pm-main"><article class="pm-article"><div class="content">{% block content %}{% endblock %}</div></article></main>
