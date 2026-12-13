@@ -5,7 +5,6 @@
 {% block content %}
 
 <div class="main-content">
-    <img width="100%" src="{{ url_for('static', filename='images/logos2.png') }}" alt="logos"/>
 
     <div class="main-title">Select your team</div>
     <table class="existing">
@@ -25,7 +24,7 @@
             <tbody>
             <tr class="ex-tr">
                 <td class="ex-logo">
-                    <img src="/static/images/clubs/{{ team['logo'] }}.png" width="50px" alt="team logo">
+                    {% if team['logo'] and team['logo'] != 'no-logo' %}<img src="/static/images/clubs/{{ team['logo'] }}.png" width="40" alt="">{% else %}<span class="pm-crest">FC</span>{% endif %}
                 </td>
                 <td class="ex-name">
                     <a href="/team/{{ team['id'] }}.html">{{ team['name'] }}<br/>

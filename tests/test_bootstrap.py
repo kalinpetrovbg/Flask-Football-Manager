@@ -95,8 +95,11 @@ def test_anonymous_cannot_edit(client):
 def test_redesigned_pages(client):
     home = client.get("/")
     assert home.status_code == 200
-    assert b"Build your club." in home.data
-    assert b"v0.3.0" in home.data
+    assert b"Club management" in home.data
+    assert b"pythonmanager-logo.webp" in home.data
+    assert b"Manchester United" in home.data
+    assert b"Available clubs" in home.data
+    assert b"v0.3.1" in home.data
     assert b"app.css" in home.data
     assert client.get("/static/app.css").status_code == 200
     for path in ("/login.html", "/signup.html"):

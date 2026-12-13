@@ -1,19 +1,16 @@
 {% extends "layout.html" %}
 {% block title %}Python Manager{% endblock %}
 {% block content %}
-<div class="pm-home">
-<div class="pm-page-kicker"><span class="pm-status-dot"></span> EARLY ACCESS <span id="release-marker">v0.3.0</span></div>
-<section class="pm-hero">
-<div class="pm-hero-copy"><p class="pm-eyebrow">THE TOUCHLINE IS YOURS</p><h1>Build your club.<br><em>Own the game.</em></h1><p>Pick your team, assemble a squad and take on opponents. Your journey as a football manager starts here.</p>
-<div class="pm-actions"><a class="pm-button pm-primary" href="/play.html">Play quick match ↗</a><a class="pm-button pm-ghost" href="/build-team.html">Build a club</a></div></div>
-<div class="pm-hero-visual" aria-hidden="true"><div class="pm-pitch-caption"><span>TACTICAL BOARD</span><span>4–3–3</span></div><div class="pm-pitch">
-<div class="pm-pitch-half"></div><div class="pm-pitch-circle"></div><div class="pm-penalty pm-penalty-top"></div><div class="pm-penalty pm-penalty-bottom"></div>
-{% for row in [[11,9,7],[8,10,6],[3,5,4,2],[1]] %}<div class="pm-formation-row">{% for number in row %}<i {% if number == 1 %}class="pm-keeper"{% endif %}>{{ number }}</i>{% endfor %}</div>{% endfor %}
-</div><div class="pm-pitch-caption"><span>FORMATION PREVIEW</span><span>11 PLAYERS</span></div></div>
-</section>
-<section aria-labelledby="modes-heading"><div class="pm-section-heading"><p class="pm-eyebrow">YOUR NEXT MOVE</p><h2 id="modes-heading">Game modes</h2></div>
-<div class="pm-mode-grid">
-{% for href,icon,status,title,description,cta in [('/quick-game.html','↗','PLAY NOW','Quick match','Choose your opponent and simulate a football match.','Enter match centre'),('/build-team.html','+','PLAY NOW','Build a club','Create a team, recruit players and shape your squad.','Create your club'),('/cup.html','◇','IN DEVELOPMENT','Cup competitions','Compete for trophies in future tournament modes.','Explore cups'),('/multiplayer.html','⇄','IN DEVELOPMENT','Multiplayer','Challenge other managers when online matches arrive.','Explore multiplayer')] %}
-<a class="pm-mode-card {% if status != 'PLAY NOW' %}pm-upcoming{% endif %}" href="{{ href }}"><span class="pm-mode-icon" aria-hidden="true">{{ icon }}</span><span class="pm-mode-status">{{ status }}</span><h3>{{ title }}</h3><p>{{ description }}</p><span class="pm-mode-link">{{ cta }} →</span></a>
-{% endfor %}</div></section></div>
+<div class="pm-heading"><div><h1>{% if current_user.is_authenticated %}Welcome, {{ current_user.username }}{% else %}Welcome, manager{% endif %}</h1><p>Your football club. Your decisions.</p></div><span id="release-marker">v0.3.1</span></div>
+<div class="pm-overview">
+<section class="pm-stadium"><div><span class="pm-eyebrow">MATCH CENTRE</span><h2>Ready for kick-off?</h2><p>Choose your club and challenge an opponent.</p><a class="pm-button pm-primary" href="/quick-game.html">Quick match →</a></div></section>
+<section class="pm-panel pm-my-club"><h2>My club</h2>
+{% if user_team %}<div class="pm-club-identity">{% if user_team.logo and user_team.logo != 'no-logo' %}<img src="{{ url_for('static', filename='images/clubs/' ~ user_team.logo ~ '.png') }}" alt="" width="58" height="58">{% else %}<span class="pm-crest">FC</span>{% endif %}<div><strong>{{ user_team.name }}</strong><small>{{ user_team.league }}</small></div></div><div class="pm-ratings">{% for label,value in [('OVR',user_team.overall),('ATT',user_team.attack),('MID',user_team.middle),('DEF',user_team.defence)] %}<div><strong>{{ value }}</strong><small>{{ label }}</small></div>{% endfor %}</div><a class="pm-button pm-secondary" href="/team/{{ user_team.id }}.html">View squad →</a>
+{% else %}<div class="pm-club-identity"><span class="pm-crest">FC</span><div><strong>No club selected</strong><small>Choose a team to get started.</small></div></div><a class="pm-button pm-secondary" href="/select-team.html">Choose a club →</a><a class="pm-text-link" href="/build-team.html">Or create your own club</a>{% endif %}</section>
+</div>
+<section class="pm-section"><div class="pm-section-heading"><h2>Club management</h2></div>
+<div class="pm-mode-grid">{% for href,kind,title,desc in [('/existing.html','club','Choose team','Browse available clubs'),('/build-team.html','squad','Create club','Build a squad of your own'),('/choose-opponent.html','match','Opponents','Choose your next opponent'),('/lineup.html','tactics','Lineup','View match preparation')] %}
+<a class="pm-mode-card" href="{{ href }}"><span class="pm-mode-icon" aria-hidden="true"><svg viewBox="0 0 32 32" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{% if kind == 'club' %}<path d="M16 3 27 7v10c0 6-7 11-11 13C12 28 5 23 5 17V7Z"/><path d="m16 10 2 4 5 1-4 3 1 5-4-3-4 3 1-5-4-3 5-1Z"/>{% elif kind == 'squad' %}<circle cx="16" cy="10" r="4"/><path d="M8 26v-4a8 8 0 0 1 16 0v4M3 22v-3a5 5 0 0 1 4-5M29 22v-3a5 5 0 0 0-4-5"/>{% elif kind == 'match' %}<circle cx="16" cy="16" r="13"/><path d="m16 10 6 4-2 7h-8l-2-7ZM16 10V3M22 14l6-3M20 21l4 5M12 21l-4 5M10 14l-6-3"/>{% else %}<rect x="3" y="6" width="26" height="20" rx="2"/><path d="M16 6v20"/><circle cx="16" cy="16" r="4"/><path d="M3 11h5v10H3M29 11h-5v10h5"/>{% endif %}</svg></span><strong>{{ title }}</strong><small>{{ desc }}</small></a>{% endfor %}</div></section>
+{% if clubs %}<section class="pm-section"><div class="pm-section-heading"><h2>Available clubs</h2><a href="/existing.html">View all →</a></div><div class="pm-club-list">{% for club in clubs %}<a href="/team/{{ club.id }}.html">{% if club.logo and club.logo != 'no-logo' %}<img src="{{ url_for('static', filename='images/clubs/' ~ club.logo ~ '.png') }}" alt="" width="48" height="48" loading="lazy">{% else %}<span class="pm-crest">FC</span>{% endif %}<strong>{{ club.name }}</strong><small>{{ club.league }}</small></a>{% endfor %}</div></section>{% endif %}
+<section class="pm-section pm-competitions"><h2>Competitions</h2><div><a href="/cup.html">Cup competitions <small>In development</small></a><a href="/multiplayer.html">Multiplayer <small>In development</small></a></div></section>
 {% endblock %}

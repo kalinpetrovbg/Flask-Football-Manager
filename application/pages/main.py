@@ -20,7 +20,8 @@ def index():
     user = current_user
     user_team = Teams.query.filter_by(id=user.team_id).first()
 
-    return render_template("index.html", user_team=user_team)
+    clubs = Teams.query.filter(Teams.logo != "no-logo").order_by(Teams.name).limit(6).all()
+    return render_template("index.html", user_team=user_team, clubs=clubs)
 
 
 @main.route("/settings.html")
@@ -40,7 +41,9 @@ def team_page(team_id):
     user_team = Teams.query.filter_by(id=user.team_id).first()
     team = db.get_or_404(Teams, team_id)
     players = Players.query.filter_by(team_id=team.id).all()
-    return render_template("team.html", team=team, players=players, user_team=user_team)
+    ownership = db.session.get(TeamOwnership, team_id)
+    can_edit = current_user.is_authenticated and ownership is not None and ownership.user_id == current_user.id
+    return render_template("team.html", team=team, players=players, user_team=user_team, can_edit=can_edit)
 
 
 @main.route("/existing.html", methods=["POST", "GET"])

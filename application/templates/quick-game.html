@@ -1,18 +1,4 @@
-{% extends "layout.html" %}
-
-{% block title %}Quick Game{% endblock %}
-
-{% block content %}
-
-<div class="main-content">
-    <div class="main-title">Quick Game</div>
-    <div class="quick-options">
-        <div class="select-team"><a href="/select-team.html">Select Team<button>Select</button></a></div>
-        <div class="select-opponent"><a href="/choose-opponent.html">Select Opponent<button>Select</button></a></div>
-        <div class="set-lineup"><a href="/lineup.html">Set Lineup<button>Select</button></a></div>
-        <div class="quick-play"><a href="/play.html">Play<button>Select</button></a></div>
-        <div class="quick-settings"><a href="/">Settings<button>Select</button></a></div>
-    </div>
-</div>
-
+{% extends "layout.html" %}{% block title %}Quick match · PythonManager{% endblock %}{% block content %}
+<div class="pm-heading"><div><h1>Quick match</h1><p>Prepare your teams and simulate a match.</p></div></div>
+<section class="pm-panel"><h2>Match preparation</h2><div class="pm-steps">{% for href,title,description in [('/select-team.html','Select your team','Choose a club'),('/choose-opponent.html','Choose opponent','Pick the opposition'),('/lineup.html','Lineup','Review match preparation'),('/play.html','Play match','Start the simulation')] %}<a href="{{ href }}"><span class="pm-step-number">{{ loop.index }}</span><div><strong>{{ title }}</strong><small>{{ description }}</small></div><span aria-hidden="true">→</span></a>{% endfor %}</div></section>
 {% endblock %}
