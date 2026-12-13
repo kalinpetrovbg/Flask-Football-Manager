@@ -1,33 +1,10 @@
-{% extends "layout.html" %}
-
-{% block title %}Set Lineup{% endblock %}
-
-{% block content %}
-
-<div class="main-content">
-    <div class="main-title">Build your Strategy and Lineup</div>
-    <div class="box">
-        <div class="profile-text">
-            {% if not user_team %}
-                Your team: <a href="/select-team.html">{{ user_team }}</a>
-            {% else %}
-                Your team: <a href="/team/{{ user_team.id }}.html">{{ user_team }}</a>
-            {% endif %}
-        </div>
-        <div class="profile-text">
-            {% if not opp_team %}
-                Your opponent: <a href="/choose-opponent.html">{{ opp_team }}</a>
-            {% else %}
-                Your opponent: <a href="/team/{{ opp_team.id }}.html">{{ opp_team }}</a>
-            {% endif %}
-        </div>
-
-        <div class="play-button">
-            <a href="/play.html">
-                <button>Play</button>
-            </a>
-        </div>
-    </div>
-</div>
-
-{% endblock %}
+{% extends "layout.html" %}{% block title %}Match preparation · PythonManager{% endblock %}{% block content %}
+<div class="pm-heading"><div><h1>Match preparation</h1><p>Choose your teams, formation and playing style.</p></div><a class="pm-button pm-secondary" href="{{ url_for('quick_game.match_history') }}">Match history</a></div>
+{% for category,message in get_flashed_messages(with_categories=true) %}<div class="pm-alert" role="alert">{{ message }}</div>{% endfor %}
+<section class="pm-panel"><div class="pm-versus">
+{% for team,label,link in [(user_team,'Your team','/select-team.html'),(opp_team,'Opponent','/choose-opponent.html')] %}<div><small>{{ label }}</small>{% if team %}{% if team.logo and team.logo != 'no-logo' %}<img src="{{ url_for('static', filename='images/clubs/' ~ team.logo ~ '.png') }}" alt="" width="60" height="60">{% else %}<span class="pm-crest">FC</span>{% endif %}<strong>{{ team.name }}</strong>{% else %}<strong>Not selected</strong>{% endif %}<a href="{{ link }}">Choose team →</a></div>{% if loop.first %}<b>VS</b>{% endif %}{% endfor %}</div>
+{% if user_team and opp_team and user_team.id != opp_team.id %}
+<form method="post" action="{{ url_for('quick_game.start_match') }}" class="pm-tactic-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><div><label for="formation">Formation</label><select name="formation" id="formation">{% for value in formations %}<option>{{ value }}</option>{% endfor %}</select></div><div><label for="tactic">Playing style</label><select name="tactic" id="tactic">{% for value in tactics %}<option value="{{ value }}">{{ value|capitalize }}</option>{% endfor %}</select></div><button class="pm-button pm-primary" type="submit">Kick off · 90 seconds →</button></form>
+<p class="pm-match-note">Formation affects team strength. Individual lineup selection is not available yet. Teams without roster ratings use neutral estimates.</p>
+{% else %}<p class="pm-match-note">Select two different teams to start a match.</p>{% endif %}
+</section>{% endblock %}

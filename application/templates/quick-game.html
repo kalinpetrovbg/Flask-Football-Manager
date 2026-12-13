@@ -1,4 +1,4 @@
 {% extends "layout.html" %}{% block title %}Quick match · PythonManager{% endblock %}{% block content %}
 <div class="pm-heading"><div><h1>Quick match</h1><p>Prepare your teams and simulate a match.</p></div></div>
 <section class="pm-panel"><h2>Match preparation</h2><div class="pm-steps">{% for href,title,description in [('/select-team.html','Select your team','Choose a club'),('/choose-opponent.html','Choose opponent','Pick the opposition'),('/lineup.html','Lineup','Review match preparation'),('/play.html','Play match','Start the simulation')] %}<a href="{{ href }}"><span class="pm-step-number">{{ loop.index }}</span><div><strong>{{ title }}</strong><small>{{ description }}</small></div><span aria-hidden="true">→</span></a>{% endfor %}</div></section>
-{% endblock %}
+<p><a class="pm-button pm-secondary" href="{{ url_for('quick_game.match_history') }}">Match history →</a></p>{% endblock %}
