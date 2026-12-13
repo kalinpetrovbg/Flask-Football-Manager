@@ -1,7 +1,7 @@
 {% extends "layout.html" %}
 {% block title %}Python Manager{% endblock %}
 {% block content %}
-<div class="pm-heading"><div><h1>{% if current_user.is_authenticated %}Welcome, {{ current_user.username }}{% else %}Welcome, manager{% endif %}</h1><p>Your football club. Your decisions.</p></div><span id="release-marker">v1.0.2</span></div>
+<div class="pm-heading"><div><h1>{% if current_user.is_authenticated %}Welcome, {{ current_user.username }}{% else %}Welcome, manager{% endif %}</h1><p>Your football club. Your decisions.</p></div></div>
 <div class="pm-overview">
 <section class="pm-stadium"><div><span class="pm-eyebrow">MATCH CENTRE</span><h2>Ready for kick-off?</h2><p>Set your lineup and tactics, play a match or enter a tournament.</p><a class="pm-button pm-primary" href="/quick-game.html">Quick match →</a> <a class="pm-button pm-secondary" href="/competitions">Tournaments →</a></div></section>
 <section class="pm-panel pm-my-club"><h2>My club</h2>

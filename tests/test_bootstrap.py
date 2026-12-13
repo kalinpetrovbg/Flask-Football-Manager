@@ -99,7 +99,9 @@ def test_redesigned_pages(client):
     assert b"pythonmanager-logo.webp" in home.data
     assert b"Manchester United" in home.data
     assert b"Available clubs" in home.data
-    assert b"v1.0.2" in home.data
+    assert home.data.count(b"v1.0.3") == 1
+    assert b'id="release-marker"' not in home.data
+    assert b'<span>v1.0.3</span>' in home.data
     assert b"app.css" in home.data
     assert client.get("/static/app.css").status_code == 200
     for path in ("/login.html", "/signup.html"):
