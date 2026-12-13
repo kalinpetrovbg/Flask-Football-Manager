@@ -99,7 +99,7 @@ def test_redesigned_pages(client):
     assert b"pythonmanager-logo.webp" in home.data
     assert b"Manchester United" in home.data
     assert b"Available clubs" in home.data
-    assert b"v1.0.1" in home.data
+    assert b"v1.0.2" in home.data
     assert b"app.css" in home.data
     assert client.get("/static/app.css").status_code == 200
     for path in ("/login.html", "/signup.html"):
@@ -392,4 +392,4 @@ def test_lineup_formation_metadata(client,app,shape,counts):
     for pos,count in zip(POSITIONS,counts):
         assert f'data-position="{pos}" data-required="{count}"' in html
     assert 'name="formation" value="'+shape+'"' in html
-    assert "lineup.js?v=101" in html
+    assert "lineup.js?v=102" in html
