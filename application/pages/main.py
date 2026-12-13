@@ -8,7 +8,10 @@ from sqlalchemy.exc import IntegrityError
 from application import db
 from application.misc.names import spanish_l_names, spanish_f_names
 from application.misc.oponents import teams_data
-from application.models import Teams, Players, TeamOwnership
+from application.models import Teams, Players, TeamOwnership, PlayerAttributes
+
+from application.misc.player_attributes import GROUPS, LABELS, skills_for_players, generate_skills
+from application.misc.expanded_rosters import DEMO_CLUB_NAMES
 
 main = Blueprint("main", __name__)
 
@@ -54,7 +57,15 @@ def team_page(team_id):
     players.sort(key=lambda p: (order.get(p.position, 4), -(p.overall or 0), p.id))
     ownership = db.session.get(TeamOwnership, team_id)
     can_edit = current_user.is_authenticated and ownership is not None and ownership.user_id == current_user.id
-    return render_template("team.html", team=team, players=players, user_team=user_team, can_edit=can_edit)
+    return render_template("team.html", team=team, players=players, user_team=user_team, can_edit=can_edit, demo=team.name in DEMO_CLUB_NAMES)
+
+
+@main.get("/player/<int:player_id>.html")
+def player_page(player_id):
+    player = db.get_or_404(Players, player_id)
+    team = db.session.get(Teams, player.team_id) if player.team_id else None
+    return render_template("player.html", player=player, team=team, groups=GROUPS, labels=LABELS,
+                           skills=skills_for_players([player])[player.id])
 
 
 @main.route("/existing.html", methods=["POST", "GET"])
@@ -76,7 +87,7 @@ def existing_teams():
 
     else:
         user_team = Teams.query.filter_by(id=user.team_id).first()
-        teams = Teams.query.all()
+        teams = Teams.query.order_by(Teams.league, Teams.name).all()
         data = teams_data(teams)
 
         return render_template("existing.html", data=data, user_team=user_team)
@@ -180,6 +191,7 @@ def add_players(team_id):
 
             db.session.add(player)
             db.session.flush()
+            db.session.add(PlayerAttributes(player_id=player.id, skills=generate_skills(player)))
 
             total_attack = (
                 db.session.query(func.avg(Players.attack))

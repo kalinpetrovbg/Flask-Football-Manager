@@ -7,6 +7,7 @@ from flask_login import current_user, login_required
 from application import db
 from application.misc.match_engine import Club, FORMATIONS, TACTICS, MATCH_MINUTES, simulate, public_state
 from application.models import Teams, Users, QuickMatch, Players
+from application.misc.player_attributes import skills_for_players
 
 quick_game = Blueprint("quick_game", __name__)
 
@@ -87,8 +88,11 @@ def start_match():
     if not home or not away or home.id == away.id:
         flash("Choose two different teams before kick-off.", "error")
         return redirect(url_for("quick_game.lineup"))
-    h = Club.from_team(home, Players.query.filter_by(team_id=home.id).all())
-    a = Club.from_team(away, Players.query.filter_by(team_id=away.id).all())
+    home_players = Players.query.filter_by(team_id=home.id).all()
+    away_players = Players.query.filter_by(team_id=away.id).all()
+    skills = skills_for_players(home_players + away_players)
+    h = Club.from_team(home, home_players, skills)
+    a = Club.from_team(away, away_players, skills)
     frames = simulate(h, a, formation, tactic)
     match = QuickMatch(user_id=current_user.id, started_at=time.time(), home={"name": h.name, "logo": home.logo, "estimated": h.estimated}, away={"name": a.name, "logo": away.logo, "estimated": a.estimated}, formation=formation, tactic=tactic, frames=frames)
     db.session.add(match)

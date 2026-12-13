@@ -61,6 +61,13 @@ class Players(db.Model):
         return self.first_name
 
 
+class PlayerAttributes(db.Model):
+    """Versioned individual game attributes, separate from legacy player columns."""
+    __tablename__ = "fm_player_attributes"
+    player_id = db.Column(db.Integer, db.ForeignKey(Players.id, ondelete="CASCADE"), primary_key=True)
+    skills = db.Column(db.JSON, nullable=False)
+
+
 class QuickMatch(db.Model):
     """Immutable match snapshots; result visibility is controlled by server time."""
 

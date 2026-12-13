@@ -1,0 +1,5 @@
+{% extends "layout.html" %}{% block title %}Player · PythonManager{% endblock %}{% block content %}
+<div class="pm-heading"><div><h1>{{ player.first_name or '' }} {{ player.last_name or '' }}</h1><p>{% if team %}{{ team.name }} · {% endif %}{{ player.position }}</p></div>{% if team %}<a class="pm-button pm-secondary" href="{{ url_for('main.team_page', team_id=team.id) }}">Back to squad</a>{% endif %}</div>
+<section class="pm-panel"><div class="pm-ratings">{% for label,value in [('Overall',player.overall),('Attack',player.attack),('Midfield',player.middle),('Defence',player.defence)] %}<div><strong>{{ value }}</strong><small>{{ label }}</small></div>{% endfor %}</div><p class="pm-match-note">Illustrative game attributes on a 1–99 scale. Not official player ratings.</p></section>
+<div class="pm-skill-grid">{% for group,keys in groups.items() %}<section class="pm-panel"><h2>{{ group }}</h2>{% for key in keys %}<div class="pm-skill"><div><span>{{ labels[key] }}</span><strong>{{ skills[key] }}</strong></div><meter min="0" max="99" value="{{ skills[key] }}" aria-label="{{ labels[key] }}"></meter></div>{% endfor %}</section>{% endfor %}</div>
+{% endblock %}
