@@ -25,3 +25,29 @@ def test_strength_changes_results():
     weak = Club("Weak", 25, 25, 25)
     scores = [simulate(strong, weak, rng=random.Random(i))[-1]["score"] for i in range(100)]
     assert sum(s[0] for s in scores) > 2 * sum(s[1] for s in scores)
+
+
+def test_named_events_and_final_ratings():
+    from application.misc.match_engine import Player
+    squad = tuple(Player(i, f"Player {i}", pos, 65, 65, 65) for i,pos in enumerate(["GK"]+["DEF"]*4+["MID"]*3+["ATT"]*3, 1))
+    home = Club("Home", 65, 65, 65, players=squad)
+    away = Club("Away", 50, 50, 50, players=squad)
+    frames = simulate(home, away, rng=random.Random(12))
+    assert public_state(frames, 89)["ratings"] == []
+    result = public_state(frames, 90)
+    assert len(result["ratings"][0]) == len(result["ratings"][1]) == 11
+    assert len(result["scorers"]) == sum(result["score"])
+    assert all(g["player"].startswith("Player") for g in result["scorers"])
+    for side in range(2):
+        assert sum(p["goals"] for p in result["ratings"][side]) == result["score"][side]
+        assert all(1 <= p["rating"] <= 10 for p in result["ratings"][side])
+
+
+def test_legacy_match_without_ratings_or_scorers():
+    frames = simulate(Club("Home", 45, 45, 45), Club("Away", 45, 45, 45), rng=random.Random(12))
+    for f in frames:
+        f.pop("ratings", None)
+        for event in f["events"]:
+            event.pop("side", None)
+    state = public_state(frames, 90)
+    assert state["finished"] and state["ratings"] == [] and state["scorers"] == []

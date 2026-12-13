@@ -134,6 +134,8 @@ def test_match_clock_persistence_and_isolation(client, app, monkeypatch):
     assert not client.get(path + "/state").json["finished"]
     clock[0] += .02
     assert client.get(path + "/state").json["finished"]
+    assert len(client.get(path + "/state").json["ratings"][0]) == 11
+    assert b"Match report" in client.get(path).data
     assert b"Barcelona" in client.get("/matches").data
     other = app.test_client()
     login(other, "other-manager")
