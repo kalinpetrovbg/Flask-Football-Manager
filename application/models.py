@@ -61,6 +61,20 @@ class Players(db.Model):
         return self.first_name
 
 
+class QuickMatch(db.Model):
+    """Immutable match snapshots; result visibility is controlled by server time."""
+
+    __tablename__ = "fm_quick_matches"
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey(Users.id), nullable=False, index=True)
+    started_at = db.Column(db.Float, nullable=False)
+    home = db.Column(db.JSON, nullable=False)
+    away = db.Column(db.JSON, nullable=False)
+    formation = db.Column(db.String(8), nullable=False)
+    tactic = db.Column(db.String(16), nullable=False)
+    frames = db.Column(db.JSON, nullable=False)
+
+
 class AnonymousUser(AnonymousUserMixin):
     """For non logged users."""
 

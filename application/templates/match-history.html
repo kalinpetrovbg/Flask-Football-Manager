@@ -1,0 +1,3 @@
+{% extends "layout.html" %}{% block title %}Match history · PythonManager{% endblock %}{% block content %}
+<div class="pm-heading"><div><h1>Match history</h1><p>Your last 30 quick matches.</p></div><a class="pm-button pm-primary" href="{{ url_for('quick_game.lineup') }}">New match</a></div>
+<section class="pm-panel"><div class="pm-steps">{% for match,state in matches %}<a href="{{ url_for('quick_game.match_page', match_id=match.id) }}"><div><strong>{{ match.home.name }} {{ state.score[0] }} : {{ state.score[1] }} {{ match.away.name }}</strong><small>{{ 'Full-time' if state.finished else 'Live · ' ~ state.minute ~ '′' }}</small></div><span>→</span></a>{% else %}<p>No matches played yet.</p>{% endfor %}</div></section>{% endblock %}

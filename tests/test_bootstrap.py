@@ -99,8 +99,45 @@ def test_redesigned_pages(client):
     assert b"pythonmanager-logo.webp" in home.data
     assert b"Manchester United" in home.data
     assert b"Available clubs" in home.data
-    assert b"v0.3.1" in home.data
+    assert b"v0.4.0" in home.data
     assert b"app.css" in home.data
     assert client.get("/static/app.css").status_code == 200
     for path in ("/login.html", "/signup.html"):
         assert csrf(client, path)
+
+
+def test_match_clock_persistence_and_isolation(client, app, monkeypatch):
+    from importlib import import_module
+    from application.models import QuickMatch
+    quick = import_module("application.pages.quick_game")
+    clock = [1000.0]
+    monkeypatch.setattr(quick, "time", type("Clock", (), {"time": staticmethod(lambda: clock[0])}))
+    login(client, "match-manager")
+    with app.app_context():
+        home = Teams.query.filter_by(name="Barcelona").one().id
+        away = Teams.query.filter_by(name="Arsenal").one().id
+    assert post(client, "/existing.html", {"team_id": str(home)}).status_code == 302
+    assert post(client, "/choose-opponent.html", {"team_id": str(home)}).status_code == 400
+    assert post(client, "/choose-opponent.html", {"team_id": str(away)}).status_code == 302
+    response = post(client, "/matches/start", {"formation": "4-3-3", "tactic": "attacking"}, token_path="/lineup.html")
+    assert response.status_code == 302
+    path = response.location
+    assert client.get(path).status_code == 200
+    assert client.get(path + "/state").json["score"] == [0, 0]
+    assert client.get(path + "/state").headers["Cache-Control"] == "no-store"
+    duplicate = post(client, "/matches/start", {}, token_path="/lineup.html")
+    assert duplicate.location == path
+    clock[0] += 45
+    assert client.get(path + "/state").json["minute"] == 45
+    assert b"Half-time" in client.get(path).data
+    clock[0] += 44.99
+    assert not client.get(path + "/state").json["finished"]
+    clock[0] += .02
+    assert client.get(path + "/state").json["finished"]
+    assert b"Barcelona" in client.get("/matches").data
+    other = app.test_client()
+    login(other, "other-manager")
+    assert other.get(path).status_code == 404
+    assert other.get(path + "/state").status_code == 404
+    with app.app_context():
+        assert QuickMatch.query.count() == 1

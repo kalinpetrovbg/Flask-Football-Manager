@@ -56,7 +56,7 @@ def signup():
     """Renders Signup page."""
 
     if request.method == "POST":
-        username = request.form.get("username")
+        username = request.form.get("username", "").strip()
         password = request.form.get("password")
 
         if not 3 <= len(username) <= 64 or not 8 <= len(password) <= 256:
