@@ -121,3 +121,13 @@ dmypy.json
 # Databases
 *.sqlite
 *.sqlite3
+
+# Android builds and signing material
+android/.gradle/
+android/local.properties
+*.jks
+*.keystore
+*.p12
+*.apk
+*.aab
+android/app/src/main/res/drawable-nodpi/app_icon.png

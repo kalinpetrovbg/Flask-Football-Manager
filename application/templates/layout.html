@@ -3,6 +3,10 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#193e70">
+<link rel="manifest" href="{{ url_for('pwa.manifest') }}">
+<link rel="apple-touch-icon" href="{{ url_for('pwa.icon', size=192) }}">
+<meta name="mobile-web-app-capable" content="yes">
+<script src="{{ url_for('static', filename='pwa/install.js', v='110') }}" defer></script>
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='app.css', v='107') }}">
@@ -23,5 +27,5 @@
 <a href="{{ href }}" {% if request.path == href or (href == '/squad.html' and (request.path.startswith('/team/') or request.path.startswith('/player/'))) or (href == '/select-team.html' and request.path in ['/existing.html','/build-team.html']) or (href == '/quick-game.html' and request.path in ['/choose-opponent.html','/play.html']) %}aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
 </nav></div></header>
 <main id="main-content" class="pm-main"><article class="pm-article"><div class="content">{% block content %}{% endblock %}</div></article></main>
-<footer class="pm-footer">{% block footer %}<span>© 2026 PythonManager · Kalin Petrov</span><a href="/settings.html">Settings</a><span>v1.0.7</span>{% endblock %}</footer>
+<footer class="pm-footer">{% block footer %}<span>© 2026 PythonManager · Kalin Petrov</span><a href="/settings.html">Settings</a><button type="button" class="pm-button pm-ghost" id="install-app" hidden>Install app</button><span>v1.1.0</span>{% endblock %}</footer>
 </body></html>

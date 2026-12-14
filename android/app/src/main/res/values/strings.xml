@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">PythonManager</string>
+    <string name="launch_url">https://pythonmanager.duckdns.org/</string>
+    <string name="asset_statements" translatable="false">[{\&quot;relation\&quot;:[\&quot;delegate_permission/common.handle_all_urls\&quot;],\&quot;target\&quot;:{\&quot;namespace\&quot;:\&quot;web\&quot;,\&quot;site\&quot;:\&quot;https://pythonmanager.duckdns.org\&quot;}}]</string>
+    <color name="theme_color">#193e70</color>
+    <color name="splash_color">#ffffff</color>
+</resources>
