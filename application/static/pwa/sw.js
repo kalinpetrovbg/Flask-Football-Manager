@@ -11,5 +11,5 @@ self.addEventListener("activate", event => {
 });
 self.addEventListener("fetch", event => {
     if (event.request.method !== "GET" || event.request.mode !== "navigate" || new URL(event.request.url).origin !== self.location.origin) return;
-    event.respondWith(fetch(event.request).catch(async () => (await caches.match(OFFLINE)) || new Response("PythonManager requires an internet connection.", {status:503,headers:{"Content-Type":"text/plain; charset=utf-8"}})));
+    event.respondWith(fetch(event.request, {cache:"no-store"}).catch(async () => (await caches.match(OFFLINE)) || new Response("PythonManager requires an internet connection.", {status:503,headers:{"Content-Type":"text/plain; charset=utf-8"}})));
 });
