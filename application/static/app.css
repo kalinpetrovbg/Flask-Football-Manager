@@ -63,3 +63,19 @@ html,body{width:100%;max-width:100%;overflow-x:clip}
   .pm-brand img{width:120px}
   .content .pm-tactic-form{grid-template-columns:minmax(0,1fr)}
 }
+
+/* Keep every lineup control visible on phones, without horizontal scrolling. */
+.pm-rating-compact{display:none}
+.pm-lineup-touch{display:inline-flex;align-items:center;justify-content:center;cursor:pointer;min-width:32px;min-height:32px}
+@media(max-width:720px){
+  .existing.pm-lineup-table{min-width:0;width:100%;table-layout:fixed;margin:0}
+  .pm-lineup-table th,.pm-lineup-table td{font-size:12px;padding:4px 2px}
+  .pm-lineup-table th:nth-child(2){width:48px}
+  .pm-lineup-table th:nth-child(3),.pm-lineup-table th:nth-child(4){width:54px}
+  .pm-lineup-table td:first-child{overflow-wrap:anywhere;line-height:1.35}
+  .pm-lineup-table td.pm-lineup-choice{padding:0}
+  .pm-lineup-table .pm-lineup-touch{min-width:44px;min-height:44px;width:100%;touch-action:manipulation}
+  .pm-lineup-table input[type=checkbox]{width:21px;height:21px}
+  .pm-rating-wide{display:none}
+  .pm-rating-compact{display:inline}
+}

@@ -70,6 +70,34 @@ def test_mobile_layout(tmp_path):
                             "(e)=>e.scrollWidth<=e.parentElement.clientWidth+1")
                         assert page.locator(".pm-nav").evaluate("(e)=>e.scrollWidth>e.clientWidth")
                         assert page.locator(".pm-nav").evaluate("(e)=>{e.scrollLeft=200;return e.scrollLeft>0}")
+                    if mobile and path == "/lineup.html":
+                        tables = page.locator(".pm-lineup-table")
+                        assert tables.count() == 4
+                        for table in tables.all():
+                            assert table.evaluate("(e)=>e.parentElement.scrollWidth<=e.parentElement.clientWidth+1")
+                        assert page.locator(".pm-rating-compact").first.is_visible()
+                        # Every checkbox and its touch target must fit inside the viewport.
+                        for control in page.locator(".pm-lineup-touch").all():
+                            box = control.bounding_box()
+                            assert box and box["x"] >= 0 and box["x"]+box["width"] <= width+1
+                            assert box["width"] >= 44 and box["height"] >= 44
+                        # Swap goalkeepers using only touch on labels, no horizontal scroll.
+                        keepers = page.locator('[data-position="GK"] [data-player]')
+                        first = keepers.filter(has=page.locator('input[name="starter"]:checked')).first
+                        second = keepers.filter(has=page.locator('input[name="reserve"]:checked')).first
+                        # Resolve rows before modifying their checked state.
+                        first_id = first.get_attribute("data-player")
+                        second_id = second.get_attribute("data-player")
+                        first = page.locator(f'[data-player="{first_id}"]')
+                        second = page.locator(f'[data-player="{second_id}"]')
+                        second.locator(".pm-lineup-touch").nth(0).tap()
+                        assert second.locator('input[name="starter"]').is_checked()
+                        assert not second.locator('input[name="reserve"]').is_checked()
+                        first.locator(".pm-lineup-touch").nth(1).tap()
+                        assert first.locator('input[name="reserve"]').is_checked()
+                        assert not first.locator('input[name="starter"]').is_checked()
+                        assert page.locator("#lineup-count").inner_text() == "11/11 starters · 7/7 reserves"
+                        assert page.locator('button[formaction="/lineup/save"]').is_enabled()
                     if mobile and path.startswith("/transfers"):
                         assert page.locator(".pm-squad-scroll").evaluate(
                             "(e)=>{e.scrollLeft=100;return e.scrollLeft>0}")
