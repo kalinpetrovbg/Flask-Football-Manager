@@ -4,7 +4,11 @@
 
 A match-first football management game built with Python, Flask and SQLAlchemy.
 
-## v1.0.0 — initial playable release
+## v1.1.0 — installable web app and Android project
+
+Install PythonManager from the Android browser using **Install app** / **Add to Home screen**. The PWA opens in standalone mode and uses the existing online game; no private pages, credentials or match responses are cached for offline use. The Android TWA project and build instructions are in [android/README.md](android/README.md).
+
+## Game features
 
 - Ten classic demonstration clubs, 180 reference players, 20 illustrative game attributes per player.
 - Private club careers, 18–20 player squads, manual starting XI and reserve selection, four formations and seven tactical styles.

@@ -6,3 +6,5 @@ SQLAlchemy>=2.0.36,<2.1
 psycopg[binary]>=3.2.3,<4
 python-dotenv>=1.0,<2
 gunicorn>=23,<26
+
+Pillow>=11.3,<13

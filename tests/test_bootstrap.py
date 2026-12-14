@@ -99,9 +99,9 @@ def test_redesigned_pages(client):
     assert b"pythonmanager-logo.webp" in home.data
     assert b"Manchester United" in home.data
     assert b"Available clubs" in home.data
-    assert home.data.count(b"v1.0.7") == 1
+    assert home.data.count(b"v1.1.0") == 1
     assert b'id="release-marker"' not in home.data
-    assert b'<span>v1.0.7</span>' in home.data
+    assert b'<span>v1.1.0</span>' in home.data
     assert b"app.css" in home.data
     assert client.get("/static/app.css").status_code == 200
     for path in ("/login.html", "/signup.html"):
@@ -466,3 +466,29 @@ def test_transfer_sorting_preserves_filters(client, app):
     assert response.status_code == 302
     args = parse_qs(urlparse(response.location).query)
     assert args["position"]==["GK"] and args["sort"]==["price"] and args["direction"]==["desc"]
+
+
+def test_pwa_public_resources(client, app):
+    from PIL import Image
+    from io import BytesIO
+    manifest = client.get("/manifest.webmanifest")
+    assert manifest.status_code == 200 and manifest.mimetype == "application/manifest+json"
+    assert manifest.json["display"] == "standalone"
+    assert manifest.json["scope"] == "/" and manifest.json["start_url"] == "/"
+    for icon in manifest.json["icons"]:
+        response = client.get(icon["src"])
+        assert response.status_code == 200 and response.mimetype == "image/png"
+        size = int(icon["sizes"].split("x")[0])
+        assert Image.open(BytesIO(response.data)).size == (size,size)
+    assert client.get("/app-icon/12.png").status_code == 404
+    sw = client.get("/sw.js")
+    assert sw.mimetype == "application/javascript"
+    assert sw.headers["Service-Worker-Allowed"] == "/"
+    assert "no-cache" in sw.headers["Cache-Control"]
+    assert client.get("/offline.html").status_code == 200
+    assert client.get("/.well-known/assetlinks.json").json == []
+    app.config["ANDROID_SHA256_CERT_FINGERPRINTS"] = ",".join([":".join(["AB"]*32), "not-a-fingerprint"])
+    links = client.get("/.well-known/assetlinks.json").json
+    assert links[0]["target"]["package_name"] == "com.kalinpetrov.pythonmanager"
+    assert links[0]["target"]["sha256_cert_fingerprints"] == [":".join(["AB"]*32)]
+    assert b'rel="manifest"' in client.get("/").data

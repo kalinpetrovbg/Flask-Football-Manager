@@ -123,6 +123,26 @@ def test_mobile_layout(tmp_path):
                         assert page.locator(".pm-squad-scroll").evaluate(
                             "(e)=>{e.scrollLeft=100;return e.scrollLeft>0}")
                 context.close()
+            # Stop the real HTTP server rather than emulating offline on the page:
+            # Chromium can leave service-worker network requests online in emulation.
+            context = browser.new_context(viewport={"width":360,"height":800}, is_mobile=True, has_touch=True)
+            context.add_cookies([{"name":"session","value":client.get_cookie("session").value,"url":base}])
+            page = context.new_page()
+            page.goto(base + "/profile.html")
+            page.wait_for_function("navigator.serviceWorker.controller !== null")
+            assert page.locator("#club-finances").is_visible()
+            assert page.evaluate("""async () => {
+                const cache = await caches.open("pythonmanager-offline-v1");
+                const keys = await cache.keys();
+                return keys.length === 1 && new URL(keys[0].url).pathname === "/offline.html";
+            }""")
+            server.shutdown()
+            thread.join(timeout=5)
+            server.server_close()
+            page.goto(base + "/profile.html?offline=1")
+            assert page.get_by_role("heading", name="You're offline").is_visible()
+            assert not page.locator("#club-finances").count()
+            context.close()
             browser.close()
     finally:
         server.shutdown()

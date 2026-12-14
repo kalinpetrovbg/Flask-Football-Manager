@@ -35,10 +35,11 @@ def create_app(test_config=None):
     from application.pages.play_cup import play_cup
     from application.pages.quick_game import quick_game
     from application.pages.career import career
+    from application.pages.pwa import pwa
     from application.misc.sample_db import create_sample
     from application.misc.update import update_teams
 
-    for blueprint in (auth, main, create_team, multiplayer, play_cup, quick_game, career):
+    for blueprint in (auth, main, create_team, multiplayer, play_cup, quick_game, career, pwa):
         app.register_blueprint(blueprint)
 
     def initialize_database():
