@@ -1,5 +1,6 @@
 """Real Chromium regression: mobile viewport, not just CSS string assertions."""
 from threading import Thread
+import re
 
 from playwright.sync_api import sync_playwright
 from werkzeug.serving import make_server
@@ -30,6 +31,11 @@ def test_mobile_layout(tmp_path):
         session["_user_id"] = str(uid)
         session["_fresh"] = True
         session["opp_id"] = oid
+    lineup = client.get("/lineup.html")
+    csrf = re.search(rb'name="csrf_token" value="([^"]+)"', lineup.data).group(1).decode()
+    match = client.post("/matches/start", data={"formation":"4-4-2","csrf_token":csrf})
+    assert match.status_code == 302 and match.location.startswith("/matches/")
+    match_path = match.location
     server = make_server("127.0.0.1", 0, app)
     thread = Thread(target=server.serve_forever, daemon=True)
     thread.start()
@@ -37,7 +43,7 @@ def test_mobile_layout(tmp_path):
     paths = ["/", "/profile.html", "/career", "/transfers?position=GK",
              "/lineup.html", "/competitions", "/multiplayer.html",
              f"/team/{tid}.html", f"/player/{pid}.html", "/choose-opponent.html",
-             "/existing.html", "/quick-game.html"]
+             "/existing.html", "/quick-game.html", match_path]
     try:
         with sync_playwright() as pw:
             browser = pw.chromium.launch()
@@ -70,6 +76,49 @@ def test_mobile_layout(tmp_path):
                             "(e)=>e.scrollWidth<=e.parentElement.clientWidth+1")
                         assert page.locator(".pm-nav").evaluate("(e)=>e.scrollWidth>e.clientWidth")
                         assert page.locator(".pm-nav").evaluate("(e)=>{e.scrollLeft=200;return e.scrollLeft>0}")
+                    if mobile and path == "/lineup.html":
+                        tables = page.locator(".pm-lineup-table")
+                        assert tables.count() == 4
+                        for table in tables.all():
+                            assert table.evaluate("(e)=>e.parentElement.scrollWidth<=e.parentElement.clientWidth+1"), (width, table.evaluate("(e)=>({table:e.getBoundingClientRect().width, parent:e.parentElement.clientWidth, scroll:e.parentElement.scrollWidth})"))
+                        assert page.locator(".pm-rating-compact").first.is_visible()
+                        # Every checkbox and its touch target must fit inside the viewport.
+                        for control in page.locator(".pm-lineup-touch").all():
+                            box = control.bounding_box()
+                            assert box and box["x"] >= 0 and box["x"]+box["width"] <= width+1
+                            assert box["width"] >= 44 and box["height"] >= 44
+                        # Swap goalkeepers using only touch on labels, no horizontal scroll.
+                        keepers = page.locator('[data-position="GK"] [data-player]')
+                        first = keepers.filter(has=page.locator('input[name="starter"]:checked')).first
+                        second = keepers.filter(has=page.locator('input[name="reserve"]:checked')).first
+                        # Resolve rows before modifying their checked state.
+                        first_id = first.get_attribute("data-player")
+                        second_id = second.get_attribute("data-player")
+                        first = page.locator(f'[data-player="{first_id}"]')
+                        second = page.locator(f'[data-player="{second_id}"]')
+                        second.locator(".pm-lineup-touch").nth(0).tap()
+                        assert second.locator('input[name="starter"]').is_checked()
+                        assert not second.locator('input[name="reserve"]').is_checked()
+                        first.locator(".pm-lineup-touch").nth(1).tap()
+                        assert first.locator('input[name="reserve"]').is_checked()
+                        assert not first.locator('input[name="starter"]').is_checked()
+                        assert page.locator("#lineup-count").inner_text() == "11/11 starters · 7/7 reserves"
+                        assert page.locator('button[formaction="/lineup/save"]').is_enabled()
+                    if path == match_path:
+                        fitness = page.locator(".pm-fitness")
+                        assert fitness.is_visible()
+                        home = page.locator("#fitness-home").bounding_box()
+                        away = page.locator("#fitness-away").bounding_box()
+                        label = fitness.locator("span").bounding_box()
+                        stat = page.locator('[data-stat="possession"]')
+                        home_stat = stat.locator("[data-home]").bounding_box()
+                        away_stat = stat.locator("[data-away]").bounding_box()
+                        assert home["x"] < label["x"] < away["x"]
+                        assert abs(home["x"]-home_stat["x"]) <= 1
+                        assert abs(away["x"]+away["width"]-away_stat["x"]-away_stat["width"]) <= 1
+                        assert abs(home["y"]-away["y"]) <= 1
+                        assert page.locator('[data-stat="yellow_cards"] .pm-card-yellow').is_visible()
+                        assert page.locator('[data-stat="red_cards"] .pm-card-red').is_visible()
                     if mobile and path.startswith("/transfers"):
                         assert page.locator(".pm-squad-scroll").evaluate(
                             "(e)=>{e.scrollLeft=100;return e.scrollLeft>0}")
