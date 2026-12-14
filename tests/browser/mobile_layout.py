@@ -117,6 +117,8 @@ def test_mobile_layout(tmp_path):
                         assert abs(home["x"]-home_stat["x"]) <= 1
                         assert abs(away["x"]+away["width"]-away_stat["x"]-away_stat["width"]) <= 1
                         assert abs(home["y"]-away["y"]) <= 1
+                        assert page.locator('[data-stat="yellow_cards"] .pm-card-yellow').is_visible()
+                        assert page.locator('[data-stat="red_cards"] .pm-card-red').is_visible()
                     if mobile and path.startswith("/transfers"):
                         assert page.locator(".pm-squad-scroll").evaluate(
                             "(e)=>{e.scrollLeft=100;return e.scrollLeft>0}")

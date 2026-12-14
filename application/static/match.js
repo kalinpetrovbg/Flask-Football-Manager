@@ -5,6 +5,17 @@
     const byId = id => document.getElementById(id);
     const list = byId("match-events");
     let eventCount = list.children.length;
+    function cardIcon(red, decorative = false) {
+        const icon = document.createElement("span");
+        icon.className = "pm-card-icon " + (red ? "pm-card-red" : "pm-card-yellow");
+        if (decorative) icon.setAttribute("aria-hidden", "true");
+        else {
+            icon.setAttribute("role", "img");
+            icon.setAttribute("aria-label", red ? "Red card" : "Yellow card");
+            icon.title = red ? "Red card" : "Yellow card";
+        }
+        return icon;
+    }
     function render(state) {
         byId("match-minute").textContent = state.minute + "′";
         byId("match-status").textContent = state.finished ? "Full-time" : (state.minute === 45 || state.minute === 105 ? "Half-time" : state.minute >= 90 ? "Extra time" : "Live match");
@@ -23,7 +34,8 @@
             const minute = document.createElement("time");
             minute.textContent = event.minute + "′";
             const text = document.createElement("span");
-            text.textContent = event.text;
+            if (event.kind === "card" || event.kind === "red_card") text.append(cardIcon(event.kind === "red_card", true));
+            text.append(document.createTextNode(event.text));
             row.append(minute, text);
             list.prepend(row);
         }
@@ -44,6 +56,10 @@
                     for (const val of [p.name + " (" + p.position + ")", p.rating.toFixed(1), p.goals, p.assists, p.minutes ?? "–", p.fitness === undefined ? "–" : p.fitness + "%"]) {
                         const td = document.createElement("td");
                         td.textContent = val;
+                        if (!tr.children.length) {
+                            for (let i = 0; i < (p.yellow_cards || 0); i++) td.append(cardIcon(false));
+                            if (p.red_cards) td.append(cardIcon(true));
+                        }
                         tr.append(td);
                     }
                     return tr;

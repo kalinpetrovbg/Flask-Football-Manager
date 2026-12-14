@@ -100,3 +100,24 @@ def test_knockout_extra_time_and_penalties_visibility():
     final=public_state(shootout,120)
     assert final["penalties"][0]!=final["penalties"][1]
     assert final["score"][0]==final["score"][1]
+
+
+def test_booking_metadata_matches_player_ratings():
+    from application.misc.match_engine import Player
+    from collections import Counter
+    squad = tuple(Player(i, f"P{i}", pos, 65, 65, 65) for i,pos in enumerate(["GK"]+["DEF"]*4+["MID"]*4+["ATT"]*2, 1))
+    clubs = (Club("Home",65,65,65,players=squad), Club("Away",65,65,65,players=squad))
+    saw_yellow = saw_red = False
+    for seed in range(100):
+        frames = simulate(*clubs, rng=random.Random(seed))
+        state = public_state(frames,90)
+        cards = Counter((e["side"],e["player_id"],e["kind"]) for e in state["events"] if e["kind"] in {"card","red_card"})
+        for side in range(2):
+            for player in state["ratings"][side]:
+                assert player["yellow_cards"] == cards[side,player["id"],"card"]
+                assert player["red_cards"] == cards[side,player["id"],"red_card"]
+                saw_yellow |= player["yellow_cards"] > 0
+                saw_red |= player["red_cards"] > 0
+        if saw_yellow and saw_red:
+            break
+    assert saw_yellow and saw_red

@@ -228,7 +228,8 @@ def simulate(home, away, formation="4-4-2", tactic="balanced", rng=None, *, home
                 if offender:
                     ratings[foul_side][offender.id] -= .35
                     bookings[foul_side][offender.id] += 1
-                events.append({"kind": "card", "text": f"Yellow card for {offender_name} ({foul_name}) after a late challenge."})
+                events.append({"kind": "card", "side": foul_side, "player_id": offender.id if offender else None,
+                               "text": f"Yellow card for {offender_name} ({foul_name}) after a late challenge."})
                 if offender and bookings[foul_side][offender.id] == 2:
                     stats["red_cards"][foul_side] += 1
                     ratings[foul_side][offender.id] -= .8
@@ -278,7 +279,8 @@ def simulate(home, away, formation="4-4-2", tactic="balanced", rng=None, *, home
         frames[-1]["events"].append({"kind":"whistle","text":f"{clubs[0 if penalties[0]>penalties[1] else 1].name} win the penalty shootout {penalties[0]}–{penalties[1]}."})
     frames[-1]["ratings"] = [
         [{"id": p.id, "name": p.name, "position": p.position, "rating": round(max(1, min(10, ratings[side][p.id])), 1),
-          "goals": goals[side][p.id], "assists": assists[side][p.id], "minutes": minutes[side][p.id], "fitness": round(energy[side][p.id])} for p in lineup]
+          "goals": goals[side][p.id], "assists": assists[side][p.id], "minutes": minutes[side][p.id], "fitness": round(energy[side][p.id]),
+          "yellow_cards": bookings[side][p.id], "red_cards": int(bookings[side][p.id] >= 2)} for p in lineup]
         for side, lineup in enumerate(participants)
     ]
     return frames
