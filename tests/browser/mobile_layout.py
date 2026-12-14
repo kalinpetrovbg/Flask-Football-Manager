@@ -122,6 +122,21 @@ def test_mobile_layout(tmp_path):
                     if mobile and path.startswith("/transfers"):
                         assert page.locator(".pm-squad-scroll").evaluate(
                             "(e)=>{e.scrollLeft=100;return e.scrollLeft>0}")
+                if width == 360:
+                    page.goto(base + "/profile.html")
+                    page.evaluate("navigator.serviceWorker.ready")
+                    page.wait_for_function("navigator.serviceWorker.controller !== null")
+                    assert page.evaluate("""async () => {
+                        const cache = await caches.open("pythonmanager-offline-v1");
+                        const keys = await cache.keys();
+                        return keys.length === 1 && new URL(keys[0].url).pathname === "/offline.html";
+                    }""")
+                    context.set_offline(True)
+                    page.goto(base + "/profile.html")
+                    assert page.get_by_role("heading", name="You're offline").is_visible()
+                    context.set_offline(False)
+                    page.goto(base + "/profile.html")
+                    assert page.locator("#club-finances").is_visible()
                 context.close()
             browser.close()
     finally:
