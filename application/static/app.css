@@ -23,7 +23,7 @@
 /* Formation-aware lineup editor. */
 .pm-lineup-settings,.pm-lineup-summary,.pm-lineup-group,.pm-lineup-actions,.pm-match-lineups{margin-top:16px}.content .pm-formation-form{border-top:0;padding-top:0}.content .pm-lineup-form{display:block;width:100%;margin:0}.pm-lineup-summary,.pm-lineup-actions>div{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.pm-lineup-summary h2{margin-bottom:4px}.pm-lineup-summary p{margin:0;color:var(--muted)}.pm-lineup-table th:first-child,.pm-lineup-table td:first-child{text-align:left}.pm-lineup-table th:not(:first-child),.pm-lineup-table td:not(:first-child){text-align:center}.pm-lineup-table input[type=checkbox]{width:19px;height:19px;accent-color:var(--green);margin:0;cursor:pointer;vertical-align:middle}.pm-lineup-table tr:has(input[name=starter]:checked){background:#edf6ef}.pm-position-count{color:var(--green);font-weight:700;font-size:13px}.pm-lineup-invalid .pm-position-count,#lineup-warning{color:#a4342c}.pm-lineup-actions button:disabled{opacity:.5;cursor:not-allowed}.pm-match-lineups summary{cursor:pointer;color:var(--blue);font-weight:700}.pm-match-lineups ul{list-style:none;padding:0}.pm-match-lineups li{padding:5px 0}.pm-match-lineups h4{margin:12px 0 5px}@media(max-width:600px){.pm-lineup-table th,.pm-lineup-table td{padding:7px 4px;font-size:12px}}
 
-.pm-fitness{display:grid;grid-template-columns:1fr auto auto;gap:12px;padding:8px 0;color:var(--muted);font-size:13px;border-bottom:1px solid var(--line)}.pm-fitness strong{color:var(--green)}.pm-match-events li[data-kind=red_card]{background:#fde8e8;color:#a4342c}.pm-match-events li[data-kind=injury]{color:#a4342c}.pm-match-events li[data-kind=substitution]{color:var(--blue)}
+.pm-fitness{padding-bottom:12px;border-bottom:1px solid var(--line)}.pm-fitness strong{color:var(--green)}.pm-match-events li[data-kind=red_card]{background:#fde8e8;color:#a4342c}.pm-match-events li[data-kind=injury]{color:#a4342c}.pm-match-events li[data-kind=substitution]{color:var(--blue)}
 
 .pm-career-money{font-size:clamp(24px,4vw,36px);font-weight:800;color:var(--green);font-variant-numeric:tabular-nums}.pm-positive{color:var(--green)}.pm-negative{color:#a4342c}.pm-squad-scroll form{margin:0}.pm-squad-scroll button:disabled{opacity:.5;cursor:not-allowed}
 
@@ -68,10 +68,12 @@ html,body{width:100%;max-width:100%;overflow-x:clip}
 .pm-rating-compact{display:none}
 .pm-lineup-touch{display:inline-flex;align-items:center;justify-content:center;cursor:pointer;min-width:32px;min-height:32px}
 @media(max-width:720px){
-  .existing.pm-lineup-table{min-width:0;width:100%;table-layout:fixed;margin:0}
-  .pm-lineup-table th,.pm-lineup-table td{font-size:12px;padding:4px 2px}
-  .pm-lineup-table th:nth-child(2){width:48px}
-  .pm-lineup-table th:nth-child(3),.pm-lineup-table th:nth-child(4){width:54px}
+  .existing.pm-lineup-table{display:block;min-width:0;max-width:100%;width:100%;margin:0}
+  .pm-lineup-table thead,.pm-lineup-table tbody{display:block;width:100%;min-width:0}
+  .pm-lineup-table tr{display:grid;grid-template-columns:minmax(0,1fr) 44px 54px 54px;align-items:center;width:100%;min-width:0}
+  .pm-lineup-table th,.pm-lineup-table td{display:block;min-width:0;width:auto;font-size:12px;padding:4px 2px;overflow-wrap:anywhere}
+  .pm-lineup-table td[colspan]{grid-column:1/-1}
+  .pm-lineup-table th:nth-child(2),.pm-lineup-table th:nth-child(3),.pm-lineup-table th:nth-child(4){width:auto}
   .pm-lineup-table td:first-child{overflow-wrap:anywhere;line-height:1.35}
   .pm-lineup-table td.pm-lineup-choice{padding:0}
   .pm-lineup-table .pm-lineup-touch{min-width:44px;min-height:44px;width:100%;touch-action:manipulation}
@@ -79,3 +81,9 @@ html,body{width:100%;max-width:100%;overflow-x:clip}
   .pm-rating-wide{display:none}
   .pm-rating-compact{display:inline}
 }
+
+/* Same left / centre / right alignment for fitness and match statistics. */
+.pm-match-stat>div:first-child{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) minmax(0,1fr);align-items:center;gap:5px}
+.pm-match-stat>div:first-child>span{text-align:center}
+.pm-match-stat>div:first-child>strong:last-child{text-align:right}
+.pm-fitness>div:first-child>strong{color:var(--green)}
