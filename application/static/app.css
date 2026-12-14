@@ -38,7 +38,9 @@
 /* Responsive containment: scroll wide data locally, never the whole page. */
 html,body{width:100%;max-width:100%;overflow-x:clip}
 .pm-header,.pm-nav-wrap,.pm-main,.pm-article,.content,.pm-footer{min-width:0}
-.pm-nav,.pm-squad-scroll{min-width:0;max-width:100%;overscroll-behavior-x:contain}
+.pm-nav,.pm-squad-scroll{min-width:0;overscroll-behavior-x:contain}
+.pm-nav{max-width:min(1120px,100%);margin-inline:auto}
+.pm-squad-scroll{max-width:100%}
 .pm-squad-scroll{width:100%;overflow-x:auto}
 .pm-overview>*,.pm-match-columns>*,.pm-club-finances-grid>*,.pm-tactic-form>*,.pm-heading>*,.pm-section-heading>*{min-width:0}
 .pm-club-transactions{min-width:0;table-layout:auto;margin-bottom:0}
@@ -90,3 +92,6 @@ html,body{width:100%;max-width:100%;overflow-x:clip}
 
 /* Small referee card symbols, alongside text (not colour-only feedback). */
 .pm-card-icon{display:inline-block;width:10px;height:14px;border:1px solid #a87d00;border-radius:2px;vertical-align:-2px;margin:0 5px 0 2px;background:#facc15;flex-shrink:0}.pm-card-red{background:#dc3939;border-color:#a51e1e}.pm-match-events li[data-kind=card]{background:#fffaf0}.pm-match-events li[data-kind=red_card]{background:#fff0f0}.pm-player-ratings td .pm-card-icon{margin:0 0 0 4px}
+
+/* Desktop navigation has eleven entries; fit them inside the shared content width. */
+@media(min-width:721px){.pm-nav{padding-inline:8px}.pm-nav a{padding-inline:12px;flex-shrink:0}}

@@ -47,7 +47,7 @@ def test_mobile_layout(tmp_path):
     try:
         with sync_playwright() as pw:
             browser = pw.chromium.launch()
-            for width in (320, 360, 384, 412, 1280):
+            for width in (320, 360, 384, 412, 1024, 1280, 1920):
                 mobile = width < 720
                 context = browser.new_context(viewport={"width": width, "height": 800},
                                               is_mobile=mobile, has_touch=mobile,
@@ -70,6 +70,20 @@ def test_mobile_layout(tmp_path):
                       }).slice(0,8).map(e=>e.className)
                     })""")
                     assert metrics["root"] <= width+1 and metrics["body"] <= width+1, (width,path,metrics)
+                    if not mobile:
+                        # The full-width blue background must not stretch its inner navigation.
+                        nav = page.locator(".pm-nav").bounding_box()
+                        header = page.locator(".pm-header-inner").bounding_box()
+                        main = page.locator(".pm-main").bounding_box()
+                        footer = page.locator(".pm-footer").bounding_box()
+                        assert nav and header and main and footer
+                        assert abs(nav["width"]-min(width,1120)) <= 1, (width,path,nav)
+                        for box in (header, main, footer):
+                            assert abs(nav["x"]-box["x"]) <= 1, (width,path,nav,box)
+                            assert abs(nav["width"]-box["width"]) <= 1
+                        assert abs(nav["x"]+nav["width"]/2-width/2) <= 1
+                        if width >= 1280:
+                            assert page.locator(".pm-nav").evaluate("(e)=>e.scrollWidth<=e.clientWidth+1")
                     if mobile and path == "/profile.html":
                         assert page.locator("#club-finances").is_visible()
                         assert page.locator(".pm-club-transactions").evaluate(
@@ -123,6 +137,13 @@ def test_mobile_layout(tmp_path):
                         assert page.locator(".pm-squad-scroll").evaluate(
                             "(e)=>{e.scrollLeft=100;return e.scrollLeft>0}")
                 context.close()
+            # The signed-out home page must use exactly the same centered navigation.
+            anonymous = browser.new_context(viewport={"width":1920,"height":1080})
+            page = anonymous.new_page()
+            page.goto(base + "/")
+            assert page.get_by_role("link", name="Log in", exact=True).is_visible()
+            assert page.locator(".pm-nav").evaluate("(e)=>Math.abs(e.getBoundingClientRect().left-(innerWidth-1120)/2)<=1 && e.scrollWidth<=e.clientWidth+1")
+            anonymous.close()
             # Stop the real HTTP server rather than emulating offline on the page:
             # Chromium can leave service-worker network requests online in emulation.
             context = browser.new_context(viewport={"width":360,"height":800}, is_mobile=True, has_touch=True)
